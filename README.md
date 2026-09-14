@@ -22,7 +22,10 @@ Local-model SFT/GRPO is also pending. Baseline runs use Gemini remotely.
 
 The canonical repository is `https://github.com/hanshengzhu0001/quant_ai`.
 It is initially private; cloning it in a fresh Colab session requires GitHub
-authentication or a copy at `MyDrive/quant_ai/source`.
+authentication or a copy at `MyDrive/quant_ai/source`. For automatic private
+cloning, add a fine-grained read-only GitHub token to Colab Secrets as
+`GITHUB_TOKEN` and grant notebook access. The token is sent as a temporary Git
+HTTP header and is not stored in the cloned remote URL.
 
 TradingAgents v0.3.1 的可审计复现与无泄漏量化研究框架。完整研究路线见 [PLAN.md](PLAN.md)。
 
