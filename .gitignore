@@ -1,0 +1,22 @@
+.env
+.DS_Store
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# Data, model, and run outputs are reproducible artifacts, not source.
+data/**
+!data/.gitkeep
+artifacts/**
+!artifacts/.gitkeep
+checkpoints/**
+!checkpoints/.gitkeep
+
+# Notebook runtime state
+.ipynb_checkpoints/
+drive/

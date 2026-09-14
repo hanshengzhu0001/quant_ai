@@ -1,0 +1,23 @@
+experiment_name: tradingagents_v031_baseline
+analysts:
+  - market
+  - social
+  - news
+  - fundamentals
+llm:
+  provider: openai
+  deep_model: gpt-5.5
+  quick_model: gpt-5.4-mini
+  temperature: 0.0
+  max_retries: 3
+workflow:
+  max_debate_rounds: 1
+  max_risk_rounds: 1
+  checkpoint_enabled: true
+  output_language: Chinese
+data:
+  stock_vendor: yfinance
+  technical_vendor: yfinance
+  fundamental_vendor: yfinance
+  news_vendor: yfinance
+  macro_vendor: fred

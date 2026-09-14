@@ -1,0 +1,83 @@
+# quant_ai
+
+## Colab-only workflow (current)
+
+Use **notebooks/01_colab_gemini.ipynb** as the main entry point. Add
+`GOOGLE_API_KEY` to Colab Secrets and grant notebook access. Set the Git URL
+in the notebook, or place this project's source under
+`MyDrive/quant_ai/source` (omit vendor if copying without Git metadata;
+bootstrap will clone the pinned upstream). No local GPU or server is required.
+
+The notebook mounts Drive, installs the package, runs offline tests, checks
+Gemini model access, records installed package versions, and runs an analysis.
+Results and configuration-specific checkpoints live under `MyDrive/quant_ai`.
+The initial profile uses `gemini-3.1-pro-preview` for both model roles; change
+the quick model in the notebook if desired. The final analysis cell incurs API
+charges. Runtime environment versions are recorded, but are not yet a tested
+Colab dependency lock.
+
+The point-in-time evidence validator is implemented in `src/quant_ai/evidence.py`;
+integration into upstream data tools and historical backtesting remains pending.
+Local-model SFT/GRPO is also pending. Baseline runs use Gemini remotely.
+
+The canonical repository is `https://github.com/hanshengzhu0001/quant_ai`.
+It is initially private; cloning it in a fresh Colab session requires GitHub
+authentication or a copy at `MyDrive/quant_ai/source`.
+
+TradingAgents v0.3.1 的可审计复现与无泄漏量化研究框架。完整研究路线见 [PLAN.md](PLAN.md)。
+
+## 为什么采用 Python package + 薄 notebook
+
+notebook 适合取得 Colab A100、挂载 Drive 和观察训练过程，但不适合承担核心代码：cell 可乱序执行、隐藏状态难以复现、diff 很难审阅。本项目因此采用：
+
+- `src/quant_ai/`：数据、训练、回测和实验逻辑的唯一真源；
+- `configs/`：实验参数；
+- `scripts/`：可自动运行的入口；
+- `notebooks/`：只做 Colab 环境和命令编排；
+- `artifacts/`：每次运行的 manifest 和结果，不提交 Git；
+- `vendor/TradingAgents`：固定到 v0.3.1 的 submodule。
+
+## 本地安装
+
+```bash
+git submodule update --init --recursive
+bash scripts/bootstrap.sh
+cp .env.example .env
+pytest
+```
+
+不要把 API key 写入 YAML、notebook 或 Git。编辑本地 `.env`，或者在 Colab 的 Secrets 面板中创建密钥。
+
+## 运行第一个基线
+
+先在 `configs/baseline.yaml` 中选择你实际可用的 provider 和准确模型 ID，然后：
+
+```bash
+quant-ai-baseline --ticker AAPL --date 2025-01-10 --config configs/baseline.yaml
+```
+
+输出保存在 `artifacts/baseline/<date>_<ticker>_<UTC timestamp>/manifest.json`。即使上游/API 运行失败，也会写出失败状态与错误类型，方便恢复和审计。
+
+这个阶段使用上游默认的 `yfinance` 数据，只用于工程 smoke test，不应被当作严格的历史回测结果。历史研究必须等 point-in-time 数据层完成。
+
+## Colab
+
+打开 `notebooks/00_colab_baseline.ipynb`：
+
+1. 在 Colab Secrets 中设置 provider key，例如 `OPENAI_API_KEY`；
+2. 把 `REPO_URL` 改成你推送后的 Git URL；
+3. 依次运行 cells；
+4. 可选挂载 Drive，将 artifact/checkpoint 同步到持久存储。
+
+Baseline 主要调用远程 LLM，A100 并不会明显加速。A100 应留给后续本地模型 QLoRA/GRPO；因此日常开发和数据测试应在本地 CPU 完成，只有 GPU 工作负载才开启昂贵 runtime。
+
+## 当前里程碑
+
+- [x] 独立 Git 仓库
+- [x] TradingAgents v0.3.1 精确固定
+- [x] 统一且严格的 YAML 配置
+- [x] 无交互 baseline runner
+- [x] provenance、失败 artifact 与密钥脱敏
+- [x] Colab baseline notebook
+- [ ] 使用用户选定 provider 完成真实 smoke test
+- [ ] point-in-time 数据契约与无泄漏回放
