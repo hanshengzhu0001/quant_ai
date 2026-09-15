@@ -21,3 +21,4 @@ data:
   fundamental_vendor: yfinance
   news_vendor: yfinance
   macro_vendor: fred
+  historical_mode: smoke

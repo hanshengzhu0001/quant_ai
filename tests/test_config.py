@@ -21,3 +21,17 @@ def test_duplicate_analysts_are_rejected() -> None:
     raw["analysts"] = ["market", "market"]
     with pytest.raises(ValueError, match="unique"):
         BaselineConfig.model_validate(raw)
+
+
+def test_strict_historical_mode_rejects_current_only_analysts() -> None:
+    config = load_config(ROOT / "configs" / "baseline.yaml")
+    strict = config.model_copy(
+        update={"data": config.data.model_copy(update={"historical_mode": "strict"})}
+    )
+    with pytest.raises(ValueError, match="fundamentals, news, social"):
+        strict.assert_historical_safety()
+
+
+def test_market_only_strict_config_is_allowed() -> None:
+    config = load_config(ROOT / "configs" / "colab_gemini_market_strict.yaml")
+    config.assert_historical_safety()

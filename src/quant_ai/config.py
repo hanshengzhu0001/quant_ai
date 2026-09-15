@@ -34,6 +34,8 @@ class DataConfig(BaseModel):
     fundamental_vendor: str = "yfinance"
     news_vendor: str = "yfinance"
     macro_vendor: str = "fred"
+    historical_mode: Literal["strict", "smoke"] = "strict"
+    historical_mode: Literal["strict", "smoke"] = "strict"
 
 
 class BaselineConfig(BaseModel):
@@ -76,6 +78,18 @@ class BaselineConfig(BaseModel):
                 "macro_data": self.data.macro_vendor,
             },
         }
+
+    def assert_historical_safety(self) -> None:
+        """Reject analyst inputs that cannot satisfy point-in-time semantics yet."""
+        if self.data.historical_mode != "strict":
+            return
+        unsafe = sorted(set(self.analysts) & {"social", "news", "fundamentals"})
+        if unsafe:
+            joined = ", ".join(unsafe)
+            raise ValueError(
+                "strict historical mode currently supports only the market analyst; "
+                f"current-only or insufficiently timestamped analysts requested: {joined}"
+            )
 
 
 def load_config(path: str | Path) -> BaselineConfig:

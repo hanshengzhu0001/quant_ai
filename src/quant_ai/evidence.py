@@ -1,4 +1,5 @@
 """Point-in-time evidence boundary; no network or GPU required."""
+
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, model_validator

@@ -1,0 +1,20 @@
+experiment_name: colab_a100_gemini_market_strict
+analysts: [market]
+llm:
+  provider: google
+  deep_model: gemini-3.1-pro-preview
+  quick_model: gemini-3.1-pro-preview
+  temperature: null
+  max_retries: 3
+workflow:
+  max_debate_rounds: 1
+  max_risk_rounds: 1
+  checkpoint_enabled: true
+  output_language: English
+data:
+  stock_vendor: yfinance
+  technical_vendor: yfinance
+  fundamental_vendor: yfinance
+  news_vendor: yfinance
+  macro_vendor: fred
+  historical_mode: strict

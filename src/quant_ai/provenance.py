@@ -35,7 +35,8 @@ def redact(value: Any) -> Any:
         return {
             key: (
                 "<redacted>"
-                if any(marker in key.upper() for marker in SECRET_MARKERS)
+                if not isinstance(item, (bool, type(None)))
+                and any(marker in key.upper() for marker in SECRET_MARKERS)
                 else redact(item)
             )
             for key, item in value.items()

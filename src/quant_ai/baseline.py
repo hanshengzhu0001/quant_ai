@@ -45,6 +45,7 @@ def run(args: argparse.Namespace) -> Path:
     config_path = (root / args.config).resolve()
     experiment = load_config(config_path)
     ticker, decision_date = validate_inputs(args.ticker, args.date)
+    experiment.assert_historical_safety()
 
     upstream = root / "vendor" / "TradingAgents"
     if not upstream.exists():
@@ -75,10 +76,15 @@ def run(args: argparse.Namespace) -> Path:
     error: str | None = None
     state = None
     decision = None
-    write_json_atomic(run_dir / "manifest.json", {
-        **manifest, "status": "running", "run_id": run_id,
-        "experiment": experiment.model_dump(mode="json"),
-    })
+    write_json_atomic(
+        run_dir / "manifest.json",
+        {
+            **manifest,
+            "status": "running",
+            "run_id": run_id,
+            "experiment": experiment.model_dump(mode="json"),
+        },
+    )
     try:
         from tradingagents.default_config import DEFAULT_CONFIG
         from tradingagents.graph.trading_graph import TradingAgentsGraph

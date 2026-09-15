@@ -21,6 +21,7 @@ dev = [
 
 [project.scripts]
 quant-ai-baseline = "quant_ai.baseline:main"
+quant-ai-audit = "quant_ai.audit:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

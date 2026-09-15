@@ -5,9 +5,14 @@ from quant_ai.provenance import redact, write_json_atomic
 
 
 def test_redact_is_recursive() -> None:
-    payload = {"OPENAI_API_KEY": "danger", "nested": {"access_token": "danger", "safe": 3}}
+    payload = {
+        "OPENAI_API_KEY": "danger",
+        "GOOGLE_API_KEY_PRESENT": True,
+        "nested": {"access_token": "danger", "safe": 3},
+    }
     assert redact(payload) == {
         "OPENAI_API_KEY": "<redacted>",
+        "GOOGLE_API_KEY_PRESENT": True,
         "nested": {"access_token": "<redacted>", "safe": 3},
     }
 
