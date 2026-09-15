@@ -11,6 +11,23 @@ are outside the active implementation scope. Start with a 4B local student
 when the data and baseline gates pass. Neither GPU training nor a real Gemini
 smoke run has been verified yet; the latter requires the user's Colab secret.
 
+## Reliability update — 2026-09-15
+
+The Gemini baseline runs successfully, but uploaded strict market-only artifacts
+are not valid historical-evaluation inputs yet. Downstream agents introduced
+uncited fundamentals/news claims, while the upstream manifest did not retain raw
+tool evidence. The active stage is now evidence grounding:
+
+- `quant-ai-ground` creates a stable evidence ledger from an existing manifest;
+- report-derived values are explicitly marked `derived_from_report`, never raw;
+- decisions use a five-action schema, a bounded trading-day horizon, confidence,
+  claims, invalidation conditions, and mandatory evidence IDs;
+- legacy free-text decisions remain ineligible until raw point-in-time evidence
+  capture and cited structured generation are connected.
+
+This stage is CPU-only. Do not start another paid multi-agent baseline merely to
+test it; reprocess the artifacts already stored in Drive.
+
 > 状态：执行基线（2026-08-25）
 > 目标硬件：Google Colab，单张 NVIDIA A100（按 40GB 设计；若实际分配 80GB，则仅提高余量，不改变实验口径）
 > 研究用途：本文档描述研究与回测系统，不构成投资建议，也不授权实盘交易。
