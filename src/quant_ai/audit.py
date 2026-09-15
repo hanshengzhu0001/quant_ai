@@ -50,6 +50,15 @@ def audit_manifest(manifest: dict[str, Any]) -> dict[str, Any]:
     created = datetime.fromisoformat(manifest["created_at"]).date()
     analysts = set((manifest.get("experiment") or {}).get("analysts") or [])
 
+    if manifest.get("status") != "succeeded":
+        findings.append(
+            Finding(
+                "critical",
+                "RUN_NOT_SUCCEEDED",
+                f"Baseline run status is {manifest.get('status')!r}.",
+            )
+        )
+
     unsafe = sorted(analysts & CURRENT_ONLY_ANALYSTS)
     if cutoff < created and unsafe:
         findings.append(

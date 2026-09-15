@@ -11,7 +11,9 @@ from uuid import uuid4
 
 from dotenv import load_dotenv
 
+from quant_ai.audit import audit_manifest
 from quant_ai.config import load_config
+from quant_ai.grounding import ground_manifest
 from quant_ai.provenance import base_manifest, write_json_atomic
 
 UPSTREAM_REVISION = "01477f9afb7a47b849ed4c9259d3a9a4738d9fda"
@@ -125,6 +127,10 @@ def run(args: argparse.Namespace) -> Path:
             },
         }
         write_json_atomic(run_dir / "manifest.json", payload)
+        # Always leave a self-describing artifact, including after upstream
+        # failures. These steps are deterministic and make no provider calls.
+        write_json_atomic(run_dir / "audit.json", audit_manifest(payload))
+        write_json_atomic(run_dir / "grounding.json", ground_manifest(payload))
     return run_dir
 
 

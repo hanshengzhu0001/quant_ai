@@ -6,6 +6,7 @@ def test_audit_rejects_current_sources_and_price_conflict() -> None:
         {
             "created_at": "2026-09-15T13:57:00+00:00",
             "run_id": "sample",
+            "status": "succeeded",
             "request": {"decision_date": "2025-01-10"},
             "experiment": {"analysts": ["market", "social", "news", "fundamentals"]},
             "state": {
@@ -25,6 +26,7 @@ def test_market_only_historical_run_has_no_critical_findings() -> None:
         {
             "created_at": "2026-09-15T13:57:00+00:00",
             "run_id": "sample",
+            "status": "succeeded",
             "request": {"decision_date": "2025-01-10"},
             "experiment": {"analysts": ["market"]},
             "state": {"market_report": "AAPL closed at $235.14 on 2025-01-10."},
@@ -38,6 +40,7 @@ def test_market_only_run_rejects_invented_fundamentals_and_options() -> None:
         {
             "created_at": "2026-09-15T13:57:00+00:00",
             "run_id": "sample",
+            "status": "succeeded",
             "request": {"decision_date": "2025-01-10"},
             "experiment": {"analysts": ["market"]},
             "state": {
@@ -53,3 +56,18 @@ def test_market_only_run_rejects_invented_fundamentals_and_options() -> None:
     codes = {finding["code"] for finding in report["findings"]}
     assert "UNGROUNDED_MODALITY_CLAIMS" in codes
     assert "ACTION_OUTSIDE_DECLARED_SPACE" in codes
+
+
+def test_failed_run_is_never_valid_for_evaluation() -> None:
+    report = audit_manifest(
+        {
+            "created_at": "2026-09-15T13:57:00+00:00",
+            "run_id": "failed-sample",
+            "status": "failed",
+            "request": {"decision_date": "2025-01-10"},
+            "experiment": {"analysts": ["market"]},
+            "state": None,
+        }
+    )
+    assert report["valid_for_historical_evaluation"] is False
+    assert report["findings"][0]["code"] == "RUN_NOT_SUCCEEDED"

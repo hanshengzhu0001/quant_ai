@@ -35,7 +35,6 @@ class DataConfig(BaseModel):
     news_vendor: str = "yfinance"
     macro_vendor: str = "fred"
     historical_mode: Literal["strict", "smoke"] = "strict"
-    historical_mode: Literal["strict", "smoke"] = "strict"
 
 
 class BaselineConfig(BaseModel):
