@@ -31,3 +31,25 @@ def test_market_only_historical_run_has_no_critical_findings() -> None:
         }
     )
     assert report["valid_for_historical_evaluation"] is True
+
+
+def test_market_only_run_rejects_invented_fundamentals_and_options() -> None:
+    report = audit_manifest(
+        {
+            "created_at": "2026-09-15T13:57:00+00:00",
+            "run_id": "sample",
+            "request": {"decision_date": "2025-01-10"},
+            "experiment": {"analysts": ["market"]},
+            "state": {
+                "market_report": "AAPL closed at $235.14 on 2025-01-10.",
+                "investment_plan": (
+                    "Services margins face DOJ antitrust risk. Write covered calls."
+                ),
+                "final_trade_decision": "Hold due to iPhone earnings risk.",
+            },
+        }
+    )
+    assert report["valid_for_historical_evaluation"] is False
+    codes = {finding["code"] for finding in report["findings"]}
+    assert "UNGROUNDED_MODALITY_CLAIMS" in codes
+    assert "ACTION_OUTSIDE_DECLARED_SPACE" in codes

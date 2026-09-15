@@ -24,6 +24,15 @@ PLAIN_DOLLAR_PATTERN = re.compile(
     r"\$(\d+(?:\.\d+)?)\b(?!\s*(?:K|M|B|T|Trillion|Billion|Million)\b)", re.I
 )
 CLOSE_PATTERN = re.compile(r"closed at \*{0,2}\$(\d+(?:\.\d+)?)", re.I)
+OFF_MODALITY_PATTERN = re.compile(
+    r"\b(?:earnings|revenue|profit|margin|services|iphone|hardware|regulat\w*|"
+    r"antitrust|doj|eu dma|app store|federal reserve|fed rate|interest rate|"
+    r"macroeconomic|fundamental\w*)\b",
+    re.I,
+)
+OUTSIDE_ACTION_PATTERN = re.compile(
+    r"\b(?:covered calls?|cash-secured puts?|options? contracts?|write calls?)\b", re.I
+)
 
 
 @dataclass(frozen=True)
@@ -87,6 +96,36 @@ def audit_manifest(manifest: dict[str, Any]) -> dict[str, Any]:
                     "CROSS_REPORT_PRICE_CONFLICT",
                     f"Sentiment prices {suspicious} conflict with the market close {close}",
                     "sentiment_report",
+                )
+            )
+
+    if analysts == {"market"}:
+        downstream = "\n".join(
+            str(state.get(field) or "")
+            for field in ("investment_plan", "trader_investment_plan", "final_trade_decision")
+        )
+        off_modality = sorted({match.lower() for match in OFF_MODALITY_PATTERN.findall(downstream)})
+        if off_modality:
+            findings.append(
+                Finding(
+                    "critical",
+                    "UNGROUNDED_MODALITY_CLAIMS",
+                    "Market-only run introduced claims from absent modalities: "
+                    + ", ".join(off_modality),
+                    "downstream_decisions",
+                )
+            )
+        outside_actions = sorted(
+            {match.lower() for match in OUTSIDE_ACTION_PATTERN.findall(downstream)}
+        )
+        if outside_actions:
+            findings.append(
+                Finding(
+                    "critical",
+                    "ACTION_OUTSIDE_DECLARED_SPACE",
+                    "Decision proposed instruments outside the five-class action space: "
+                    + ", ".join(outside_actions),
+                    "downstream_decisions",
                 )
             )
 
