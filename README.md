@@ -20,6 +20,11 @@ The point-in-time evidence validator is implemented in `src/quant_ai/evidence.py
 integration into upstream data tools and historical backtesting remains pending.
 Local-model SFT/GRPO is also pending. Baseline runs use Gemini remotely.
 
+When VS Code is connected to a Colab kernel, `/content/...` paths belong to the
+remote VM. Do not click them as local VS Code file links. Inspect persisted
+results through Google Drive (`MyDrive/quant_ai/artifacts`) or with Python in a
+notebook cell.
+
 The canonical repository is `https://github.com/hanshengzhu0001/quant_ai`.
 It is initially private; cloning it in a fresh Colab session requires GitHub
 authentication or a copy at `MyDrive/quant_ai/source`. For automatic private
