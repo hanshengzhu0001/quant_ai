@@ -42,5 +42,5 @@ LLM 交易研究容易出现 test-set 调参、幸存者偏差、只展示盈利
 
 ## Current status
 
-Git revision、artifact 保留、缓存、pending queue 和部分 gates 已存在。实验注册表、费用 ledger、
-bootstrap confidence intervals 和自动停止器尚待实现。
+Git revision、artifact 保留、缓存、pending queue、coverage gate 和单日期费用 ledger 已存在。
+完整实验注册表、bootstrap confidence intervals 和跨 batch 自动停止器尚待实现。

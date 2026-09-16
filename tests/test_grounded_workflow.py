@@ -115,6 +115,70 @@ def test_workflow_preserves_roles_and_validates_every_stage() -> None:
     ]
 
 
+def test_workflow_restores_all_checkpointed_stages_without_calls() -> None:
+    stages = {}
+
+    def generate(role, prompt, schema):
+        if schema is TradeDecision:
+            return TradeDecision(
+                action="HOLD",
+                confidence=0.6,
+                horizon_trading_days=7,
+                position_size_fraction=0.25,
+                thesis="Mixed.",
+                claims=[
+                    CitedClaim(
+                        text="Known",
+                        direction="neutral",
+                        evidence_fact_ids=["market.close.latest"],
+                    )
+                ],
+                invalidation=CitedClaim(
+                    text="Change",
+                    direction="neutral",
+                    evidence_fact_ids=["market.close.latest"],
+                ),
+            )
+        if schema is TradeProposal:
+            return TradeProposal(
+                action="HOLD",
+                thesis="Mixed.",
+                claims=[
+                    CitedClaim(
+                        text="Known",
+                        direction="neutral",
+                        evidence_fact_ids=["market.close.latest"],
+                    )
+                ],
+            )
+        return AgentReport(
+            role=role,
+            summary="Known.",
+            claims=[
+                CitedClaim(
+                    text="Known",
+                    direction="neutral",
+                    evidence_fact_ids=["market.close.latest"],
+                )
+            ],
+        )
+
+    run_tradingagents_style(
+        compact_bundle(),
+        generate,
+        checkpoint=lambda role, result: stages.__setitem__(role, result.model_dump(mode="json")),
+    )
+
+    def should_not_run(role, prompt, schema):
+        raise AssertionError(f"unexpected model call for {role}")
+
+    reports, decision = run_tradingagents_style(
+        compact_bundle(), should_not_run, existing_stages=stages
+    )
+    assert decision.horizon_trading_days == 7
+    assert reports["research_manager"].summary == "Known."
+
+
 def test_unknown_citation_is_rejected() -> None:
     report = AgentReport(
         role="analyst",

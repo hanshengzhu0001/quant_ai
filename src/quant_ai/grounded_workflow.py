@@ -71,6 +71,7 @@ class TradeProposal(BaseModel):
 
 
 Generator = Callable[[str, str, type[BaseModel]], BaseModel]
+UsageCallback = Callable[[str, dict[str, int]], None]
 
 
 def gemini_json_schema(schema: type[BaseModel]) -> dict[str, Any]:
@@ -132,10 +133,20 @@ def run_tradingagents_style(
     generate: Generator,
     *,
     checkpoint: Callable[[str, BaseModel], None] | None = None,
+    existing_stages: dict[str, Any] | None = None,
 ) -> tuple[dict[str, BaseModel], TradeDecision]:
     """Run the paper's role sequence while enforcing compact-fact citations."""
     known = {fact.fact_id for fact in bundle.facts}
     reports: dict[str, Any] = {}
+    existing_stages = existing_stages or {}
+
+    def restore(stage: str, schema: type[BaseModel]) -> BaseModel | None:
+        payload = existing_stages.get(stage)
+        if payload is None:
+            return None
+        restored = schema.model_validate(payload)
+        validate_citations(restored, known)
+        return restored
 
     analyst_specs = {
         "market_analyst": {"market"},
@@ -150,13 +161,13 @@ def run_tradingagents_style(
             "invent absent facts, or treat missing evidence as neutral evidence. Facts: "
             + _facts_for(bundle, modalities)
         )
-        report = generate(role, prompt, AgentReport)
+        report = restore(role, AgentReport) or generate(role, prompt, AgentReport)
         validate_citations(report, known)
         reports[role] = report
         if checkpoint:
             checkpoint(role, report)
 
-    reports["sentiment_analyst"] = AgentReport(
+    reports["sentiment_analyst"] = restore("sentiment_analyst", AgentReport) or AgentReport(
         role="sentiment_analyst",
         summary="No point-in-time social sentiment evidence was supplied; abstaining.",
         claims=[],
@@ -167,7 +178,7 @@ def run_tradingagents_style(
 
     analyst_payload = _reports_payload(list(reports.values()))
     for stance in ("bull_researcher", "bear_researcher"):
-        report = generate(
+        report = restore(stance, AgentReport) or generate(
             stance,
             f"Act as the TradingAgents {stance}. Challenge the opposing case and construct the "
             "strongest evidence-grounded argument from these analyst reports. Preserve exact "
@@ -180,7 +191,7 @@ def run_tradingagents_style(
             checkpoint(stance, report)
 
     debate_payload = _reports_payload([reports["bull_researcher"], reports["bear_researcher"]])
-    research_manager = generate(
+    research_manager = restore("research_manager", AgentReport) or generate(
         "research_manager",
         "Act as the TradingAgents research manager. Resolve the Bull/Bear debate without adding "
         f"facts. Preserve citations and state unresolved conflicts. Debate: {debate_payload}",
@@ -191,7 +202,7 @@ def run_tradingagents_style(
     if checkpoint:
         checkpoint("research_manager", research_manager)
 
-    trader = generate(
+    trader = restore("trader", TradeProposal) or generate(
         "trader",
         "Act as the TradingAgents trader. Propose a BUY, HOLD, or SELL plan for a 7-trading-day "
         "research horizon. Use only cited evidence and explicitly acknowledge missing sentiment. "
@@ -205,7 +216,7 @@ def run_tradingagents_style(
 
     risk_reports: list[AgentReport] = []
     for role in ("aggressive_risk", "conservative_risk", "neutral_risk"):
-        risk = generate(
+        risk = restore(role, AgentReport) or generate(
             role,
             f"Act as the TradingAgents {role} analyst. Stress-test the trader plan, using only "
             f"existing fact_id citations. Trader: {trader.model_dump_json()}",
@@ -227,20 +238,30 @@ def run_tradingagents_style(
         f"{trader.model_dump_json()} Risk reports: {_reports_payload(risk_reports)} "
         f"Available compact facts: {_facts_for(bundle, all_modalities)}"
     )
-    decision = generate("portfolio_manager", final_prompt, TradeDecision)
+    decision = restore("portfolio_manager", TradeDecision) or generate(
+        "portfolio_manager", final_prompt, TradeDecision
+    )
     validate_citations(decision, known)
     if checkpoint:
         checkpoint("portfolio_manager", decision)
     return reports, decision
 
 
-def gemini_generator(api_key: str, model: str) -> Generator:
+def gemini_generator(
+    api_key: str,
+    model: str,
+    *,
+    on_usage: UsageCallback | None = None,
+    before_call: Callable[[str], None] | None = None,
+) -> Generator:
     from google import genai
     from google.genai import types
 
     client = genai.Client(api_key=api_key)
 
     def generate(role: str, prompt: str, schema: type[BaseModel]) -> BaseModel:
+        if before_call:
+            before_call(role)
         response = client.models.generate_content(
             model=model,
             contents=prompt,
@@ -254,12 +275,35 @@ def gemini_generator(api_key: str, model: str) -> Generator:
                 temperature=0,
             ),
         )
+        usage = response.usage_metadata
+        if on_usage:
+            on_usage(
+                role,
+                {
+                    "input_tokens": int(getattr(usage, "prompt_token_count", 0) or 0),
+                    "output_tokens": int(getattr(usage, "candidates_token_count", 0) or 0),
+                    "thinking_tokens": int(getattr(usage, "thoughts_token_count", 0) or 0),
+                    "cached_input_tokens": int(
+                        getattr(usage, "cached_content_token_count", 0) or 0
+                    ),
+                    "total_tokens": int(getattr(usage, "total_token_count", 0) or 0),
+                },
+            )
         return schema.model_validate_json(response.text)
 
     return generate
 
 
-def run_file(compact_path: Path, *, model: str, api_key: str) -> Path:
+def run_file(
+    compact_path: Path,
+    *,
+    model: str,
+    api_key: str,
+    input_usd_per_million: float = 2.0,
+    output_usd_per_million: float = 12.0,
+    max_requests: int | None = None,
+    max_estimated_cost_usd: float | None = None,
+) -> Path:
     payload = compact_path.read_bytes()
     bundle = CompactEvidenceBundle.model_validate_json(payload)
     coverage = audit_evidence_coverage(bundle)
@@ -270,14 +314,81 @@ def run_file(compact_path: Path, *, model: str, api_key: str) -> Path:
             + "; ".join(coverage["blockers"])
         )
     output = compact_path.with_name("grounded_workflow.json")
-    artifact: dict[str, Any] = {
-        "schema_version": 1,
-        "status": "running",
-        "created_at": datetime.now(timezone.utc).isoformat(),
-        "model": model,
-        "compact_sha256": hashlib.sha256(payload).hexdigest(),
-        "stages": {},
+    compact_sha256 = hashlib.sha256(payload).hexdigest()
+    artifact: dict[str, Any] | None = None
+    if output.exists():
+        candidate = json.loads(output.read_text())
+        if candidate.get("model") == model and candidate.get("compact_sha256") == compact_sha256:
+            if candidate.get("status") == "succeeded":
+                return output
+            artifact = candidate
+    if artifact is None:
+        artifact = {
+            "schema_version": 2,
+            "status": "running",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "model": model,
+            "compact_sha256": compact_sha256,
+            "stages": {},
+            "usage": {"calls": [], "totals": {}},
+            "attempts": 0,
+        }
+    artifact["status"] = "running"
+    artifact.pop("error", None)
+    artifact["attempts"] = int(artifact.get("attempts", 0)) + 1
+    artifact["pricing"] = {
+        "input_usd_per_million_tokens": input_usd_per_million,
+        "output_usd_per_million_tokens_including_thinking": output_usd_per_million,
+        "estimate_only": True,
     }
+    usage_state = artifact.setdefault("usage", {"calls": [], "totals": {}})
+    request_attempts = artifact.setdefault("request_attempts", [])
+
+    def update_totals() -> None:
+        calls = usage_state["calls"]
+        input_tokens = sum(call["input_tokens"] for call in calls)
+        output_tokens = sum(
+            call["output_tokens"] + call["thinking_tokens"] for call in calls
+        )
+        usage_state["totals"] = {
+            "requests_attempted": len(request_attempts),
+            "responses_metered": len(calls),
+            "input_tokens": input_tokens,
+            "output_tokens_including_thinking": output_tokens,
+            "total_tokens": sum(call["total_tokens"] for call in calls),
+            "estimated_cost_usd": round(
+                input_tokens * input_usd_per_million / 1_000_000
+                + output_tokens * output_usd_per_million / 1_000_000,
+                6,
+            ),
+        }
+
+    update_totals()
+
+    def before_call(role: str) -> None:
+        totals = usage_state["totals"]
+        if max_requests is not None and totals["requests_attempted"] >= max_requests:
+            raise RuntimeError(f"request budget exhausted before {role}: {max_requests}")
+        if (
+            max_estimated_cost_usd is not None
+            and totals["estimated_cost_usd"] >= max_estimated_cost_usd
+        ):
+            raise RuntimeError(
+                f"estimated cost budget exhausted before {role}: "
+                f"${max_estimated_cost_usd:.2f}"
+            )
+        request_attempts.append(
+            {"role": role, "started_at": datetime.now(timezone.utc).isoformat()}
+        )
+        update_totals()
+        write_json_atomic(output, artifact)
+
+    def on_usage(role: str, usage: dict[str, int]) -> None:
+        usage_state["calls"].append(
+            {"role": role, "recorded_at": datetime.now(timezone.utc).isoformat(), **usage}
+        )
+        update_totals()
+        write_json_atomic(output, artifact)
 
     def checkpoint(stage: str, result: BaseModel) -> None:
         artifact["stages"][stage] = result.model_dump(mode="json")
@@ -285,7 +396,12 @@ def run_file(compact_path: Path, *, model: str, api_key: str) -> Path:
 
     try:
         _, decision = run_tradingagents_style(
-            bundle, gemini_generator(api_key, model), checkpoint=checkpoint
+            bundle,
+            gemini_generator(
+                api_key, model, on_usage=on_usage, before_call=before_call
+            ),
+            checkpoint=checkpoint,
+            existing_stages=artifact["stages"],
         )
         artifact["status"] = "succeeded"
         artifact["decision"] = decision.model_dump(mode="json")

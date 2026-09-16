@@ -391,6 +391,8 @@ GRPO 每个 prompt 需要多条 rollout，显存之外还受生成时间限制�
 - [ ] 组合仓位映射、完整交易成本与 short 约束。
 - [x] 实现固定 7 日标签的 walk-forward 日期调度、purge/embargo 与简单基线。
 - [ ] 在 period-aware SEC 提取通过后运行付费的 walk-forward test folds。
+- [x] 实现默认单日期的 Gemini request/cost gate、stage resume 与自动 7 日评分。
+- [ ] 运行并审计 2024-11-07，之后才扩展同 fold 的其余 eligible dates。
 - [ ] 与简单基线比较并生成置信区间。
 
 **Gate:** 会计恒等式、现金/仓位和费用测试通过；零成本与有成本结果均报告。

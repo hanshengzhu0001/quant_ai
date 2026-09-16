@@ -28,5 +28,5 @@
 
 ## Current status
 
-确定性计算、artifact cache 和 per-stage checkpoint 已部分实现。动态路由、成本 ledger、
-4B student 和 REAM 均尚未实现。
+确定性计算、artifact cache、per-stage checkpoint、token/cost ledger 和单日期预算 gate 已
+实现。动态路由、4B student 和 REAM 尚未实现。

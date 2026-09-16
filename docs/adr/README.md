@@ -21,6 +21,7 @@ ADR 记录已经接受的研究与工程决定。它们解释“为什么这样�
 | [0006](0006-training-curriculum-and-rewards.md) | 结构→引用→决策课程与可分解奖励 | Accepted | 尚未训练 |
 | [0007](0007-adaptive-routing-and-deployment.md) | 自适应 agent 路由与单 A100 部署边界 | Accepted | 尚未实现 |
 | [0008](0008-experiment-governance.md) | 预注册消融、成本门和停止条件 | Accepted | 部分实现 |
+| [0009](0009-controlled-paid-walkforward.md) | 单日期付费 replay、恢复、费用与 legacy 规则 | Accepted | runner 已实现 |
 
 ## Innovation map
 

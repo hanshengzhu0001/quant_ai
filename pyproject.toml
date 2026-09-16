@@ -35,6 +35,7 @@ quant-ai-evaluate = "quant_ai.evaluation:main"
 quant-ai-walkforward = "quant_ai.walkforward:main"
 quant-ai-audit-evidence = "quant_ai.evidence_quality:main"
 quant-ai-replay-evidence = "quant_ai.evidence_replay:main"
+quant-ai-gemini-batch = "quant_ai.gemini_batch:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
