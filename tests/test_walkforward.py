@@ -37,7 +37,7 @@ def test_schedule_uses_next_open_and_future_exit() -> None:
         "always_hold",
         "momentum_20d",
         "sma50_rsi14",
-        "buy_and_hold",
+        "always_buy_7d",
     }
 
 
@@ -103,7 +103,7 @@ def test_all_baselines_are_scored() -> None:
         "always_hold",
         "momentum_20d",
         "sma50_rsi14",
-        "buy_and_hold",
+        "always_buy_7d",
     }
 
 

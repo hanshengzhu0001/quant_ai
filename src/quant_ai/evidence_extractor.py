@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from quant_ai.evidence_builder import EvidenceBundle, EvidenceRecord
 from quant_ai.provenance import write_json_atomic
 
-EXTRACTOR_VERSION = "compact-evidence-v1"
+EXTRACTOR_VERSION = "compact-evidence-v2"
 NUMBER = r"([\d,]+(?:\.\d+)?)"
 MACRO_UNITS = {
     "CPIAUCSL": "index",
@@ -79,9 +79,30 @@ def _match_pair(text: str, pattern: str) -> tuple[float, float] | None:
     return _number(match.group(1)), _number(match.group(2))
 
 
+def apple_fiscal_year(record: EvidenceRecord) -> int:
+    """Infer Apple's filing fiscal year without hard-coding a research date.
+
+    Apple files its annual report shortly after fiscal year end, so acceptance
+    year is the safe fallback. Explicit filing text wins when available.
+    """
+    patterns = (
+        r"fiscal\s+(?:year|2024 year)\s+(20\d{2})",
+        r"(20\d{2})\s+form\s+10-k",
+        r"for the fiscal year ended.*?\b(20\d{2})\b",
+    )
+    for pattern in patterns:
+        match = re.search(pattern, record.fact[:20_000], re.I)
+        if match:
+            return int(match.group(1))
+    return record.available_at.year
+
+
 def extract_apple_annual_facts(record: EvidenceRecord) -> list[CompactFact]:
-    """Extract selected FY2024 values from Apple's annual-report tables."""
+    """Extract selected values from an Apple annual-report table."""
     text = record.fact
+    fiscal_year = apple_fiscal_year(record)
+    prior_year = fiscal_year - 1
+    period = f"fy{fiscal_year}"
     as_of = record.available_at.date()
     source = [record.evidence_id]
     facts: list[CompactFact] = []
@@ -109,11 +130,12 @@ def extract_apple_annual_facts(record: EvidenceRecord) -> list[CompactFact]:
         growth = _growth(current, prior)
         facts.append(
             CompactFact(
-                fact_id=f"fundamentals.{key}.fy2024",
+                fact_id=f"fundamentals.{key}.{period}",
                 modality="fundamentals",
                 statement=(
-                    f"FY2024 {labels[key]} were ${current:,.0f} million versus "
-                    f"${prior:,.0f} million in FY2023 ({growth:+.1f}% year over year)."
+                    f"FY{fiscal_year} {labels[key]} were ${current:,.0f} million versus "
+                    f"${prior:,.0f} million in FY{prior_year} "
+                    f"({growth:+.1f}% year over year)."
                 ),
                 as_of=as_of,
                 source_evidence_ids=source,
@@ -135,11 +157,12 @@ def extract_apple_annual_facts(record: EvidenceRecord) -> list[CompactFact]:
         facts.extend(
             [
                 CompactFact(
-                    fact_id="fundamentals.services_gross_margin.fy2024",
+                    fact_id=f"fundamentals.services_gross_margin.{period}",
                     modality="fundamentals",
                     statement=(
-                        f"FY2024 Services gross margin was ${service_margin:,.0f} million versus "
-                        f"${prior_margin_dollars:,.0f} million in FY2023."
+                        f"FY{fiscal_year} Services gross margin was "
+                        f"${service_margin:,.0f} million versus "
+                        f"${prior_margin_dollars:,.0f} million in FY{prior_year}."
                     ),
                     as_of=as_of,
                     source_evidence_ids=source,
@@ -147,11 +170,12 @@ def extract_apple_annual_facts(record: EvidenceRecord) -> list[CompactFact]:
                     unit="USD million",
                 ),
                 CompactFact(
-                    fact_id="fundamentals.services_gross_margin_pct.fy2024",
+                    fact_id=f"fundamentals.services_gross_margin_pct.{period}",
                     modality="fundamentals",
                     statement=(
-                        f"FY2024 Services gross margin percentage was {service_margin_pct:.1f}% "
-                        f"versus {prior_margin_pct:.1f}% in FY2023."
+                        f"FY{fiscal_year} Services gross margin percentage was "
+                        f"{service_margin_pct:.1f}% versus {prior_margin_pct:.1f}% "
+                        f"in FY{prior_year}."
                     ),
                     as_of=as_of,
                     source_evidence_ids=source,
@@ -170,11 +194,12 @@ def extract_apple_annual_facts(record: EvidenceRecord) -> list[CompactFact]:
         growth = _growth(current, prior)
         facts.append(
             CompactFact(
-                fact_id="fundamentals.greater_china_revenue.fy2024",
+                fact_id=f"fundamentals.greater_china_revenue.{period}",
                 modality="fundamentals",
                 statement=(
-                    f"FY2024 Greater China net sales were ${current:,.0f} million versus "
-                    f"${prior:,.0f} million in FY2023 ({growth:+.1f}% year over year)."
+                    f"FY{fiscal_year} Greater China net sales were ${current:,.0f} million "
+                    f"versus ${prior:,.0f} million in FY{prior_year} "
+                    f"({growth:+.1f}% year over year)."
                 ),
                 as_of=as_of,
                 source_evidence_ids=source,

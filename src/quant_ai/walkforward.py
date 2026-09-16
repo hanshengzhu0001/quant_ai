@@ -116,7 +116,7 @@ def build_labeled_samples(
                     "always_hold": "HOLD",
                     "momentum_20d": momentum,
                     "sma50_rsi14": technical,
-                    "buy_and_hold": "BUY",
+                    "always_buy_7d": "BUY",
                 },
                 "features": {
                     "close": round(close, 6),
@@ -259,7 +259,7 @@ def baseline_reports(samples: list[dict[str, Any]]) -> dict[str, Any]:
         if sample["execution_session_index"] > previous_exit:
             non_overlapping.append(sample)
             previous_exit = sample["exit_session_index"]
-    for baseline in ("always_hold", "momentum_20d", "sma50_rsi14", "buy_and_hold"):
+    for baseline in ("always_hold", "momentum_20d", "sma50_rsi14", "always_buy_7d"):
         rows = [
             {
                 "decision_date": sample["decision_date"],

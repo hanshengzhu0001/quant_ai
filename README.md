@@ -46,6 +46,11 @@ four deterministic baselines, and aggregate classification/calibration/trading
 metrics. It discovers successful grounded artifacts in Drive and never reruns
 them. Pending dates are recorded but not sent to Gemini automatically.
 
+`notebooks/06_replay_evidence.ipynb` takes at most six dates from one test fold
+and builds/audits their evidence without an LLM. The paid workflow now refuses
+to run unless deterministic coverage and staleness checks pass. Annual Apple
+fundamental fact IDs are period-aware rather than hard-coded to FY2024.
+
 When VS Code is connected to a Colab kernel, `/content/...` paths belong to the
 remote VM. Do not click them as local VS Code file links. Inspect persisted
 results through Google Drive (`MyDrive/quant_ai/artifacts`) or with Python in a
@@ -139,4 +144,5 @@ quant-ai-build-evidence \
 - [x] 在 Colab 运行 grounded Gemini smoke test
 - [x] 下一交易日开盘、固定 7 日 horizon 的单次历史评分
 - [x] walk-forward 日期、标签、purge/embargo、基线与缓存索引
+- [x] period-aware annual SEC facts 与付费前 evidence coverage gate
 - [ ] walk-forward 无泄漏回测

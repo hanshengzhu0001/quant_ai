@@ -15,6 +15,7 @@ from typing import Any
 from pydantic import BaseModel, ConfigDict, Field
 
 from quant_ai.evidence_extractor import CompactEvidenceBundle
+from quant_ai.evidence_quality import audit_evidence_coverage
 from quant_ai.provenance import write_json_atomic
 
 
@@ -261,6 +262,13 @@ def gemini_generator(api_key: str, model: str) -> Generator:
 def run_file(compact_path: Path, *, model: str, api_key: str) -> Path:
     payload = compact_path.read_bytes()
     bundle = CompactEvidenceBundle.model_validate_json(payload)
+    coverage = audit_evidence_coverage(bundle)
+    write_json_atomic(compact_path.with_name("evidence_coverage.json"), coverage)
+    if not coverage["eligible_for_paid_prediction"]:
+        raise ValueError(
+            "evidence coverage gate rejected paid prediction: "
+            + "; ".join(coverage["blockers"])
+        )
     output = compact_path.with_name("grounded_workflow.json")
     artifact: dict[str, Any] = {
         "schema_version": 1,

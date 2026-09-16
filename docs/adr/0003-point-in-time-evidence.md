@@ -36,5 +36,5 @@ payload 保留供审计，不塞进每个 agent prompt。
 ## Innovation and limitations
 
 这是相对上游的核心原创增强。当前 AAPL/2025-01-10 已实现，但 SEC compact extractor
-仍有 FY2024 专用规则。批量多年回放前必须改为按 filing period/form 动态命名并加入
-future-data canary tests；否则禁止批量 Gemini。
+年度事实已按 filing fiscal year 动态命名；季度 period/form 语义与 future-data canary
+仍需补全。批量 Gemini 前必须先通过逐日期 coverage/staleness gate。

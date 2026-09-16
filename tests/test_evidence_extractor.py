@@ -52,6 +52,23 @@ def test_extracts_apple_sales_and_margin_with_citations() -> None:
     assert all(fact.source_evidence_ids == [filing.evidence_id] for fact in facts.values())
 
 
+def test_annual_fact_ids_follow_filing_period() -> None:
+    filing = record(
+        available_at="2025-10-31T10:00:00Z",
+        published_at="2025-10-31T10:00:00Z",
+        fact=(
+            "Apple Inc. 2025 Form 10-K "
+            "iPhone $ 210,000 4 % $ 201,183 "
+            "Services (1) 108,000 12 % 96,169 "
+            "Greater China 65,000 (3) % 66,952"
+        ),
+    )
+    facts = {fact.fact_id: fact for fact in extract_apple_annual_facts(filing)}
+    assert "fundamentals.iphone_revenue.fy2025" in facts
+    assert "FY2025" in facts["fundamentals.iphone_revenue.fy2025"].statement
+    assert "FY2024" in facts["fundamentals.iphone_revenue.fy2025"].statement
+
+
 def test_macro_history_becomes_latest_and_changes() -> None:
     records = [
         record(
