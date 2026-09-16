@@ -40,6 +40,12 @@ maximum adverse excursion, and maximum favorable excursion. A single result is
 only a pipeline check; confidence calibration requires the later walk-forward
 sample.
 
+`notebooks/05_walkforward_study.ipynb` builds the free evaluation substrate:
+weekly decision dates, next-open/7-session labels, 15-session purge/embargo,
+four deterministic baselines, and aggregate classification/calibration/trading
+metrics. It discovers successful grounded artifacts in Drive and never reruns
+them. Pending dates are recorded but not sent to Gemini automatically.
+
 When VS Code is connected to a Colab kernel, `/content/...` paths belong to the
 remote VM. Do not click them as local VS Code file links. Inspect persisted
 results through Google Drive (`MyDrive/quant_ai/artifacts`) or with Python in a
@@ -131,4 +137,5 @@ quant-ai-build-evidence \
 - [x] citation-constrained TradingAgents-style workflow
 - [x] 在 Colab 运行 grounded Gemini smoke test
 - [x] 下一交易日开盘、固定 7 日 horizon 的单次历史评分
+- [x] walk-forward 日期、标签、purge/embargo、基线与缓存索引
 - [ ] walk-forward 无泄漏回测

@@ -385,7 +385,8 @@ GRPO 每个 prompt 需要多条 rollout，显存之外还受生成时间限制�
 
 - [x] 单次 BUY/HOLD/SELL 动作的下一 bar 执行、成本感知标签与多 horizon 诊断。
 - [ ] 组合仓位映射、完整交易成本与 short 约束。
-- [ ] 实现 walk-forward/purge/embargo。
+- [x] 实现固定 7 日标签的 walk-forward 日期调度、purge/embargo 与简单基线。
+- [ ] 在 period-aware SEC 提取通过后运行付费的 walk-forward test folds。
 - [ ] 与简单基线比较并生成置信区间。
 
 **Gate:** 会计恒等式、现金/仓位和费用测试通过；零成本与有成本结果均报告。
