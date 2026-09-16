@@ -72,6 +72,28 @@ class TradeProposal(BaseModel):
 Generator = Callable[[str, str, type[BaseModel]], BaseModel]
 
 
+def gemini_json_schema(schema: type[BaseModel]) -> dict[str, Any]:
+    """Return Gemini-compatible JSON Schema while retaining local strict validation.
+
+    Gemini's ``response_schema`` transport rejects Pydantic's
+    ``additionalProperties`` marker on some model/API combinations. The newer
+    ``response_json_schema`` path accepts standard JSON Schema, but the marker
+    is unnecessary because we validate the returned JSON with the original
+    strict Pydantic model.
+    """
+
+    def clean(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {
+                key: clean(item) for key, item in value.items() if key != "additionalProperties"
+            }
+        if isinstance(value, list):
+            return [clean(item) for item in value]
+        return value
+
+    return clean(schema.model_json_schema())
+
+
 def validate_citations(output: BaseModel, known_fact_ids: set[str]) -> None:
     claims = list(getattr(output, "claims", []))
     invalidation = getattr(output, "invalidation", None)
@@ -226,7 +248,7 @@ def gemini_generator(api_key: str, model: str) -> Generator:
                     "This is research, not an instruction to execute a live trade."
                 ),
                 response_mime_type="application/json",
-                response_schema=schema,
+                response_json_schema=gemini_json_schema(schema),
                 temperature=0,
             ),
         )

@@ -6,6 +6,7 @@ from quant_ai.grounded_workflow import (
     CitedClaim,
     TradeDecision,
     TradeProposal,
+    gemini_json_schema,
     run_tradingagents_style,
     validate_citations,
 )
@@ -128,3 +129,19 @@ def test_unknown_citation_is_rejected() -> None:
     )
     with pytest.raises(ValueError, match="unknown compact fact"):
         validate_citations(report, {"known.fact"})
+
+
+def test_gemini_schema_removes_incompatible_additional_properties() -> None:
+    schema = gemini_json_schema(AgentReport)
+
+    def walk(value):
+        if isinstance(value, dict):
+            assert "additionalProperties" not in value
+            for item in value.values():
+                walk(item)
+        elif isinstance(value, list):
+            for item in value:
+                walk(item)
+
+    walk(schema)
+    assert schema["properties"]["claims"]["items"]["$ref"]
