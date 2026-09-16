@@ -1,0 +1,34 @@
+ticker: AAPL
+cik: "0000320193"
+decision_time: "2025-01-10T16:00:00-05:00"
+sec_forms: [10-K, 10-Q]
+fred_series:
+  - CPIAUCSL
+  - UNRATE
+  - FEDFUNDS
+  - DGS10
+documents:
+  - id: apple_fy2024_q4_results
+    modality: news
+    title: Apple reports fiscal 2024 fourth quarter results
+    source: Apple Newsroom
+    url: https://www.apple.com/uk/newsroom/2024/10/apple-reports-fourth-quarter-results/
+    published_at: "2024-10-31T23:59:59Z"
+  - id: doj_google_search_decision_2024
+    modality: regulatory
+    title: DOJ statements on the district court decision in U.S. v. Google
+    source: U.S. Department of Justice
+    url: https://www.justice.gov/archives/opa/pr/justice-department-statements-us-district-court-district-columbias-decision-us-v-google
+    published_at: "2024-08-05T23:59:59Z"
+  - id: eu_dma_apple_noncompliance_2024
+    modality: regulatory
+    title: Commission opens DMA non-compliance investigations against Apple and others
+    source: European Commission
+    url: https://digital-markets-act.ec.europa.eu/commission-opens-non-compliance-investigations-against-alphabet-apple-and-meta-under-digital-markets-2024-03-25_en
+    published_at: "2024-03-25T23:59:59Z"
+  - id: eu_dma_apple_ipados_2024
+    modality: regulatory
+    title: Commission designates Apple iPadOS under the DMA
+    source: European Commission
+    url: https://digital-markets-act.ec.europa.eu/commission-designates-apples-ipados-under-digital-markets-act-2024-04-29_en
+    published_at: "2024-04-29T23:59:59Z"

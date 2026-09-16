@@ -28,6 +28,17 @@ tool evidence. The active stage is now evidence grounding:
 This stage is CPU-only. Do not start another paid multi-agent baseline merely to
 test it; reprocess the artifacts already stored in Drive.
 
+## Evidence update — 2026-09-16
+
+The CPU-only evidence stage is implemented in `02_build_evidence.ipynb` and
+`quant-ai-build-evidence`. Its first AAPL configuration collects the latest
+pre-cutoff 10-K/10-Q from SEC EDGAR, prior-calendar-day ALFRED vintages for CPI,
+unemployment, the federal funds rate and the 10-year Treasury yield, plus
+timestamped Apple, DOJ and European Commission documents. Every raw response is
+content-hashed and cached in Drive; normalized evidence enforces
+`available_at <= decision_time`. Missing credentials and post-cutoff documents
+are recorded as rejected inputs. This stage does not call Gemini or need a GPU.
+
 > 状态：执行基线（2026-08-25）
 > 目标硬件：Google Colab，单张 NVIDIA A100（按 40GB 设计；若实际分配 80GB，则仅提高余量，不改变实验口径）
 > 研究用途：本文档描述研究与回测系统，不构成投资建议，也不授权实盘交易。

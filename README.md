@@ -16,9 +16,13 @@ the quick model in the notebook if desired. The final analysis cell incurs API
 charges. Runtime environment versions are recorded, but are not yet a tested
 Colab dependency lock.
 
-The point-in-time evidence validator is implemented in `src/quant_ai/evidence.py`;
-integration into upstream data tools and historical backtesting remains pending.
-Local-model SFT/GRPO is also pending. Baseline runs use Gemini remotely.
+Use `notebooks/02_build_evidence.ipynb` for the CPU-only evidence stage. It
+collects cutoff-filtered SEC filings, prior-day ALFRED/FRED vintages, and an
+explicitly timestamped list of official company/regulatory documents. Raw
+responses are cached under `MyDrive/quant_ai/data/raw`; normalized bundles are
+written under `MyDrive/quant_ai/artifacts/evidence`. This stage makes no Gemini
+calls. Structured extraction from the filing text and grounded prediction are
+the next milestones. Local-model SFT/GRPO is also pending.
 
 When VS Code is connected to a Colab kernel, `/content/...` paths belong to the
 remote VM. Do not click them as local VS Code file links. Inspect persisted
@@ -79,6 +83,23 @@ quant-ai-baseline --ticker AAPL --date 2025-01-10 --config configs/baseline.yaml
 
 Baseline 主要调用远程 LLM，A100 并不会明显加速。A100 应留给后续本地模型 QLoRA/GRPO；因此日常开发和数据测试应在本地 CPU 完成，只有 GPU 工作负载才开启昂贵 runtime。
 
+## 构建历史证据
+
+在 CPU runtime 中运行 `notebooks/02_build_evidence.ipynb`。需要提供带联系
+邮箱的 `SEC_USER_AGENT`；若提供 `FRED_API_KEY`，宏观序列会使用决策日前一日
+的 ALFRED vintage。缺少 FRED key 时系统会显式记录 rejected source，SEC 和
+官方文档仍会继续生成。
+
+命令行等价入口：
+
+```bash
+SEC_USER_AGENT='quant-ai you@example.com' \
+FRED_API_KEY='...' \
+quant-ai-build-evidence \
+  --config configs/evidence_aapl_2025-01-10.yaml \
+  --storage .
+```
+
 ## 当前里程碑
 
 - [x] 独立 Git 仓库
@@ -87,5 +108,7 @@ Baseline 主要调用远程 LLM，A100 并不会明显加速。A100 应留给后
 - [x] 无交互 baseline runner
 - [x] provenance、失败 artifact 与密钥脱敏
 - [x] Colab baseline notebook
-- [ ] 使用用户选定 provider 完成真实 smoke test
-- [ ] point-in-time 数据契约与无泄漏回放
+- [x] 使用 Gemini 完成真实 baseline smoke test
+- [x] point-in-time evidence bundle 与真实网络 smoke test
+- [ ] filing 结构化提取与 grounded prediction
+- [ ] walk-forward 无泄漏回测
