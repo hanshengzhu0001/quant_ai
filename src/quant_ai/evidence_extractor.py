@@ -35,7 +35,7 @@ class CompactFact(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     fact_id: str
-    modality: Literal["fundamentals", "macro", "regulatory", "news"]
+    modality: Literal["market", "fundamentals", "macro", "regulatory", "news"]
     statement: str
     as_of: date
     source_evidence_ids: list[str] = Field(min_length=1)
@@ -240,6 +240,84 @@ def extract_macro_facts(records: list[EvidenceRecord]) -> list[CompactFact]:
     return facts
 
 
+def extract_market_facts(records: list[EvidenceRecord]) -> list[CompactFact]:
+    market = [record for record in records if record.modality == "market"]
+    by_metric: dict[str, list[EvidenceRecord]] = {}
+    for record in market:
+        metric = record.vendor_record_id.rsplit(".", 1)[-1]
+        by_metric.setdefault(metric, []).append(record)
+    facts: list[CompactFact] = []
+    snapshot_metrics = ("open", "high", "low", "close", "volume")
+    snapshot = {metric: by_metric.get(metric, [None])[-1] for metric in snapshot_metrics}
+    if all(snapshot.values()):
+        close = snapshot["close"]
+        facts.append(
+            CompactFact(
+                fact_id="market.ohlcv.latest",
+                modality="market",
+                statement=(
+                    f"Latest OHLCV: open ${snapshot['open'].value:.2f}, "
+                    f"high ${snapshot['high'].value:.2f}, low ${snapshot['low'].value:.2f}, "
+                    f"close ${close.value:.2f}, volume {snapshot['volume'].value:,.0f} shares."
+                ),
+                as_of=close.event_time.date(),
+                source_evidence_ids=[snapshot[key].evidence_id for key in snapshot_metrics],
+            )
+        )
+    for metric in (
+        "close_10_ema",
+        "close_50_sma",
+        "close_200_sma",
+        "macd",
+        "macds",
+        "macdh",
+        "rsi",
+        "boll",
+        "boll_ub",
+        "boll_lb",
+        "atr",
+        "vwma",
+    ):
+        if metric not in by_metric:
+            continue
+        record = by_metric[metric][-1]
+        facts.append(
+            CompactFact(
+                fact_id=f"market.{metric}.latest",
+                modality="market",
+                statement=f"Latest {metric} was {record.value:.4f} {record.unit}.",
+                as_of=record.event_time.date(),
+                source_evidence_ids=[record.evidence_id],
+                value=record.value,
+                unit=record.unit,
+            )
+        )
+    closes = sorted(by_metric.get("daily_close", []), key=lambda item: item.event_time)
+    if closes:
+        latest = closes[-1]
+        for horizon in (5, 20):
+            if len(closes) <= horizon:
+                continue
+            prior = closes[-1 - horizon]
+            change = round((latest.value / prior.value - 1) * 100, 10)
+            facts.append(
+                CompactFact(
+                    fact_id=f"market.return_{horizon}d",
+                    modality="market",
+                    statement=(
+                        f"Adjusted close changed {change:+.2f}% over the prior "
+                        f"{horizon} trading sessions."
+                    ),
+                    as_of=latest.event_time.date(),
+                    source_evidence_ids=[prior.evidence_id, latest.evidence_id],
+                    value=change,
+                    unit="percent",
+                    calculation=f"({latest.value} / {prior.value} - 1) * 100 = {change}",
+                )
+            )
+    return facts
+
+
 def _document_summary(text: str, modality: str) -> str:
     keywords = ("iphone", "services", "revenue", "margin")
     sentences = re.split(r"(?<=[.!?])\s+", text)
@@ -287,6 +365,7 @@ def compact_evidence(bundle: EvidenceBundle, source_sha256: str) -> CompactEvide
     fundamentals = [record for record in bundle.records if record.modality == "fundamentals"]
     annuals = [record for record in fundamentals if ".10-k." in record.evidence_id]
     facts: list[CompactFact] = []
+    facts.extend(extract_market_facts(bundle.records))
     if annuals:
         latest_annual = max(annuals, key=lambda record: record.available_at)
         facts.extend(extract_apple_annual_facts(latest_annual))

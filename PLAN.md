@@ -46,6 +46,19 @@ latest level plus short/long changes; official documents become bounded excerpts
 Every compact fact cites one or more raw evidence IDs. Pages with insufficient
 downloaded text are warned or rejected instead of being treated as evidence.
 
+## Grounded workflow update — 2026-09-16
+
+Market augmentation now mirrors the v0.3.1 market analyst vocabulary: adjusted
+OHLCV, 10 EMA, 50/200 SMA, MACD line/signal/histogram, RSI, Bollinger
+middle/upper/lower, ATR and VWMA, calculated through stockstats with all rows
+after the decision date removed. The paid grounded workflow preserves the paper
+sequence—specialist analysts, Bull/Bear researchers, research manager, trader,
+aggressive/conservative/neutral risk analysts, and portfolio manager. Social
+sentiment explicitly abstains until a point-in-time source exists. Every stage
+uses structured output and rejects unknown compact-fact citations. The baseline
+decision remains BUY/HOLD/SELL; five-class prediction belongs to the later
+Trading-R1-inspired label layer.
+
 > 状态：执行基线（2026-08-25）
 > 目标硬件：Google Colab，单张 NVIDIA A100（按 40GB 设计；若实际分配 80GB，则仅提高余量，不改变实验口径）
 > 研究用途：本文档描述研究与回测系统，不构成投资建议，也不授权实盘交易。

@@ -26,6 +26,12 @@ Apple annual metrics, compact macro trends, document excerpts, and citations to
 the raw evidence IDs. Grounded prediction is the next milestone. Local-model
 SFT/GRPO is also pending.
 
+`notebooks/03_grounded_prediction.ipynb` runs the paid decision stage. It keeps
+the TradingAgents specialist analysts, Bull/Bear debate, research manager,
+trader, three risk perspectives, and portfolio manager, while requiring every
+claim to cite a compact fact ID. Its baseline action space is BUY/HOLD/SELL,
+matching TradingAgents; five-class labels remain a separate later experiment.
+
 When VS Code is connected to a Colab kernel, `/content/...` paths belong to the
 remote VM. Do not click them as local VS Code file links. Inspect persisted
 results through Google Drive (`MyDrive/quant_ai/artifacts`) or with Python in a
@@ -113,5 +119,7 @@ quant-ai-build-evidence \
 - [x] 使用 Gemini 完成真实 baseline smoke test
 - [x] point-in-time evidence bundle 与真实网络 smoke test
 - [x] filing/macro/document 的结构化 compact evidence 提取
-- [ ] grounded prediction
+- [x] TradingAgents 指标口径的 market evidence
+- [x] citation-constrained TradingAgents-style workflow
+- [ ] 在 Colab 运行 grounded Gemini smoke test
 - [ ] walk-forward 无泄漏回测

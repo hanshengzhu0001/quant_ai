@@ -5,6 +5,7 @@ from quant_ai.evidence_extractor import (
     compact_evidence,
     extract_apple_annual_facts,
     extract_macro_facts,
+    extract_market_facts,
 )
 
 
@@ -85,6 +86,47 @@ def test_cpi_changes_are_percent_not_index_points() -> None:
     facts = {fact.fact_id: fact for fact in extract_macro_facts(records)}
     assert facts["macro.cpiaucsl.short_change"].value == 3.0
     assert facts["macro.cpiaucsl.short_change"].unit == "percent"
+
+
+def test_market_snapshot_and_returns_are_compacted() -> None:
+    market_records = []
+    for day, close in ((1, 100.0), (2, 101.0), (3, 102.0), (4, 103.0), (5, 104.0), (6, 105.0)):
+        market_records.append(
+            record(
+                evidence_id=f"market.AAPL.2025-01-{day:02d}.daily_close",
+                entity_id="AAPL",
+                modality="market",
+                fact="close",
+                event_time=f"2025-01-{day:02d}T16:00:00-05:00",
+                vendor_record_id=f"AAPL.2025-01-{day:02d}.daily_close",
+                value=close,
+                unit="USD",
+            )
+        )
+    for metric, value, unit in (
+        ("open", 104.0, "USD"),
+        ("high", 106.0, "USD"),
+        ("low", 103.0, "USD"),
+        ("close", 105.0, "USD"),
+        ("volume", 1000.0, "shares"),
+        ("rsi", 45.0, "index"),
+    ):
+        market_records.append(
+            record(
+                evidence_id=f"market.AAPL.2025-01-06.{metric}",
+                entity_id="AAPL",
+                modality="market",
+                fact=metric,
+                event_time="2025-01-06T16:00:00-05:00",
+                vendor_record_id=f"AAPL.2025-01-06.{metric}",
+                value=value,
+                unit=unit,
+            )
+        )
+    facts = {fact.fact_id: fact for fact in extract_market_facts(market_records)}
+    assert facts["market.ohlcv.latest"].source_evidence_ids[-1].endswith("volume")
+    assert facts["market.rsi.latest"].value == 45.0
+    assert facts["market.return_5d"].value == 5.0
 
 
 def test_empty_document_is_warned_and_not_used() -> None:

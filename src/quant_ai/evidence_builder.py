@@ -56,7 +56,7 @@ class EvidenceRecord(BaseModel):
 
     evidence_id: str
     entity_id: str
-    modality: Literal["fundamentals", "macro", "regulatory", "news"]
+    modality: Literal["market", "fundamentals", "macro", "regulatory", "news"]
     fact: str
     event_time: datetime | None = None
     published_at: datetime

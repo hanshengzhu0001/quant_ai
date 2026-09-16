@@ -1,0 +1,130 @@
+import pytest
+
+from quant_ai.evidence_extractor import CompactEvidenceBundle, CompactFact
+from quant_ai.grounded_workflow import (
+    AgentReport,
+    CitedClaim,
+    TradeDecision,
+    TradeProposal,
+    run_tradingagents_style,
+    validate_citations,
+)
+
+
+def compact_bundle():
+    return CompactEvidenceBundle(
+        ticker="AAPL",
+        decision_time="2025-01-10T16:00:00-05:00",
+        generated_at="2026-09-16T00:00:00Z",
+        source_bundle_sha256="hash",
+        facts=[
+            CompactFact(
+                fact_id="market.close.latest",
+                modality="market",
+                statement="Close was $100.",
+                as_of="2025-01-10",
+                source_evidence_ids=["raw.close"],
+                value=100,
+                unit="USD",
+            ),
+            CompactFact(
+                fact_id="fundamentals.services",
+                modality="fundamentals",
+                statement="Services grew.",
+                as_of="2024-11-01",
+                source_evidence_ids=["sec.10k"],
+            ),
+            CompactFact(
+                fact_id="macro.rates",
+                modality="macro",
+                statement="Rates declined.",
+                as_of="2025-01-09",
+                source_evidence_ids=["fred.rate"],
+            ),
+        ],
+    )
+
+
+def test_workflow_preserves_roles_and_validates_every_stage() -> None:
+    calls = []
+
+    def fake_generate(role, prompt, schema):
+        calls.append(role)
+        if schema is TradeDecision:
+            return TradeDecision(
+                action="HOLD",
+                confidence=0.6,
+                horizon_trading_days=7,
+                position_size_fraction=0.25,
+                thesis="Mixed evidence.",
+                claims=[
+                    CitedClaim(
+                        text="Services grew.",
+                        direction="bullish",
+                        evidence_fact_ids=["fundamentals.services"],
+                    )
+                ],
+                invalidation=CitedClaim(
+                    text="Reassess on price change.",
+                    direction="neutral",
+                    evidence_fact_ids=["market.close.latest"],
+                ),
+                missing_data=["social sentiment"],
+            )
+        if schema is TradeProposal:
+            return TradeProposal(
+                action="HOLD",
+                thesis="Mixed evidence.",
+                claims=[
+                    CitedClaim(
+                        text="Price is known.",
+                        direction="neutral",
+                        evidence_fact_ids=["market.close.latest"],
+                    )
+                ],
+                missing_data=["social sentiment"],
+            )
+        return AgentReport(
+            role=role,
+            summary="Grounded report.",
+            claims=[
+                CitedClaim(
+                    text="Known fact.",
+                    direction="neutral",
+                    evidence_fact_ids=["market.close.latest"],
+                )
+            ],
+        )
+
+    reports, decision = run_tradingagents_style(compact_bundle(), fake_generate)
+    assert decision.action.value == "HOLD"
+    assert reports["sentiment_analyst"].claims == []
+    assert calls == [
+        "market_analyst",
+        "fundamentals_analyst",
+        "news_macro_analyst",
+        "bull_researcher",
+        "bear_researcher",
+        "research_manager",
+        "trader",
+        "aggressive_risk",
+        "conservative_risk",
+        "neutral_risk",
+        "portfolio_manager",
+    ]
+
+
+def test_unknown_citation_is_rejected() -> None:
+    report = AgentReport(
+        role="analyst",
+        summary="bad",
+        claims=[
+            CitedClaim(
+                text="Invented",
+                direction="bullish",
+                evidence_fact_ids=["missing.fact"],
+            )
+        ],
+    )
+    with pytest.raises(ValueError, match="unknown compact fact"):
+        validate_citations(report, {"known.fact"})

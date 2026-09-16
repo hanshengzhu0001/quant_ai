@@ -8,9 +8,13 @@ version = "0.1.0"
 description = "Leakage-aware TradingAgents reproduction and research harness"
 requires-python = ">=3.10"
 dependencies = [
+  "pandas>=2.2",
+  "google-genai>=1.0",
   "pydantic>=2.10",
   "python-dotenv>=1.0",
   "PyYAML>=6.0",
+  "stockstats>=0.6.5",
+  "yfinance>=0.2.54",
 ]
 
 [project.optional-dependencies]
@@ -25,6 +29,8 @@ quant-ai-audit = "quant_ai.audit:main"
 quant-ai-ground = "quant_ai.grounding:main"
 quant-ai-build-evidence = "quant_ai.evidence_builder:main"
 quant-ai-extract-evidence = "quant_ai.evidence_extractor:main"
+quant-ai-add-market-evidence = "quant_ai.market_evidence:main"
+quant-ai-grounded-workflow = "quant_ai.grounded_workflow:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
