@@ -214,36 +214,45 @@ def extract_macro_facts(records: list[EvidenceRecord]) -> list[CompactFact]:
             if len(ordered) <= steps or steps == 0:
                 continue
             prior = ordered[-1 - steps]
-            change = round(latest.value - prior.value, 10)
+            if series == "CPIAUCSL":
+                change = round((latest.value / prior.value - 1) * 100, 10)
+                change_unit = "percent"
+                calculation = f"({latest.value} / {prior.value} - 1) * 100 = {change}"
+            else:
+                change = round(latest.value - prior.value, 10)
+                change_unit = "percentage points"
+                calculation = f"{latest.value} - {prior.value} = {change}"
             facts.append(
                 CompactFact(
                     fact_id=f"macro.{series.lower()}.{label}",
                     modality="macro",
                     statement=(
-                        f"{name} changed {change:+.3g} {unit} from "
+                        f"{name} changed {change:+.3g} {change_unit} from "
                         f"{(prior.event_time or prior.published_at).date()} to {event_date}."
                     ),
                     as_of=latest.available_at.date(),
                     source_evidence_ids=[prior.evidence_id, latest.evidence_id],
                     value=change,
-                    unit=f"{unit} change",
-                    calculation=f"{latest.value} - {prior.value} = {change}",
+                    unit=change_unit,
+                    calculation=calculation,
                 )
             )
     return facts
 
 
 def _document_summary(text: str, modality: str) -> str:
-    keywords = (
-        ("iphone", "services", "revenue", "margin")
-        if modality == "news"
-        else ("apple", "google", "antitrust", "dma", "app store", "search")
-    )
+    keywords = ("iphone", "services", "revenue", "margin")
     sentences = re.split(r"(?<=[.!?])\s+", text)
     selected: list[str] = []
     for sentence in sentences:
         normalized = re.sub(r"\s+", " ", sentence).strip()
-        if 40 <= len(normalized) <= 500 and any(word in normalized.lower() for word in keywords):
+        lowered = normalized.lower()
+        relevant = (
+            any(word in lowered for word in keywords)
+            if modality == "news"
+            else ("apple" in lowered or ("google" in lowered and "search" in lowered))
+        )
+        if 40 <= len(normalized) <= 500 and relevant:
             selected.append(normalized)
         if len(selected) == 3:
             break
@@ -271,7 +280,10 @@ def extract_document_facts(records: list[EvidenceRecord]) -> list[CompactFact]:
 
 
 def compact_evidence(bundle: EvidenceBundle, source_sha256: str) -> CompactEvidenceBundle:
-    warnings: list[str] = []
+    warnings = [
+        f"Rejected source {item.get('source', '<unknown>')}: {item.get('reason', '<unknown>')}"
+        for item in bundle.rejected
+    ]
     fundamentals = [record for record in bundle.records if record.modality == "fundamentals"]
     annuals = [record for record in fundamentals if ".10-k." in record.evidence_id]
     facts: list[CompactFact] = []

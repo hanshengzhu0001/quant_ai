@@ -66,7 +66,25 @@ def test_macro_history_becomes_latest_and_changes() -> None:
     facts = {fact.fact_id: fact for fact in extract_macro_facts(records)}
     assert facts["macro.unrate.latest"].value == 4.1
     assert facts["macro.unrate.short_change"].value == -0.1
+    assert facts["macro.unrate.short_change"].unit == "percentage points"
     assert len(facts["macro.unrate.long_change"].source_evidence_ids) == 2
+
+
+def test_cpi_changes_are_percent_not_index_points() -> None:
+    records = [
+        record(
+            evidence_id=f"fred.CPIAUCSL.{year}.vintage",
+            entity_id="CPIAUCSL",
+            modality="macro",
+            fact="cpi",
+            event_time=f"{year}-11-01T00:00:00Z",
+            value=value,
+        )
+        for year, value in (("2023", 300.0), ("2024", 309.0))
+    ]
+    facts = {fact.fact_id: fact for fact in extract_macro_facts(records)}
+    assert facts["macro.cpiaucsl.short_change"].value == 3.0
+    assert facts["macro.cpiaucsl.short_change"].unit == "percent"
 
 
 def test_empty_document_is_warned_and_not_used() -> None:
