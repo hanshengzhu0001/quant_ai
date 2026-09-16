@@ -59,6 +59,7 @@ cloning, add a fine-grained read-only GitHub token to Colab Secrets as
 HTTP header and is not stored in the cloned remote URL.
 
 TradingAgents v0.3.1 的可审计复现与无泄漏量化研究框架。完整研究路线见 [PLAN.md](PLAN.md)。
+关键架构、研究创新、实现状态与停止条件见 [docs/adr](docs/adr/README.md)。
 
 ## 为什么采用 Python package + 薄 notebook
 

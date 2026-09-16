@@ -1,5 +1,9 @@
 # TradingAgents v0.3.1 量化预测复现与研究增强计划
 
+已接受的架构决定、创新归属、实现状态和停止条件记录在
+[`docs/adr`](docs/adr/README.md)。本文件负责路线与阶段；冲突时，以未被 supersede 的
+ADR 和预注册实验配置为准。
+
 ## Execution update — 2026-09-14
 
 Colab with one A100 is now the sole target execution environment. Use Gemini
