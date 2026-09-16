@@ -32,6 +32,14 @@ trader, three risk perspectives, and portfolio manager, while requiring every
 claim to cite a compact fact ID. Its baseline action space is BUY/HOLD/SELL,
 matching TradingAgents; five-class labels remain a separate later experiment.
 
+`notebooks/04_evaluate_prediction.ipynb` evaluates the latest successful
+decision without another Gemini call or a GPU. It executes at the next trading
+session's open, scores a fixed seven-session outcome against a pre-decision
+volatility/cost-aware neutral band, and reports 3/7/15-session return, SPY alpha,
+maximum adverse excursion, and maximum favorable excursion. A single result is
+only a pipeline check; confidence calibration requires the later walk-forward
+sample.
+
 When VS Code is connected to a Colab kernel, `/content/...` paths belong to the
 remote VM. Do not click them as local VS Code file links. Inspect persisted
 results through Google Drive (`MyDrive/quant_ai/artifacts`) or with Python in a
@@ -121,5 +129,6 @@ quant-ai-build-evidence \
 - [x] filing/macro/document 的结构化 compact evidence 提取
 - [x] TradingAgents 指标口径的 market evidence
 - [x] citation-constrained TradingAgents-style workflow
-- [ ] 在 Colab 运行 grounded Gemini smoke test
+- [x] 在 Colab 运行 grounded Gemini smoke test
+- [x] 下一交易日开盘、固定 7 日 horizon 的单次历史评分
 - [ ] walk-forward 无泄漏回测

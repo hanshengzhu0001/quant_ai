@@ -52,7 +52,7 @@ class TradeDecision(BaseModel):
 
     action: TradeAction
     confidence: float = Field(ge=0, le=1)
-    horizon_trading_days: int = Field(ge=1, le=60)
+    horizon_trading_days: int = Field(ge=7, le=7)
     position_size_fraction: float = Field(ge=0, le=1)
     thesis: str
     claims: list[CitedClaim] = Field(min_length=1)
@@ -219,8 +219,9 @@ def run_tradingagents_style(
     all_modalities = {"market", "fundamentals", "macro", "news", "regulatory"}
     final_prompt = (
         "Act as the TradingAgents portfolio manager. Make the final BUY/HOLD/SELL decision. "
-        "Use the supplied trader and three risk reports, select a 1-60 trading-day horizon and "
-        "0-1 position fraction, and cite only exact fact_id values. An unsupported claim is not "
+        "Use the supplied trader and three risk reports, keep the fixed 7-trading-day horizon, "
+        "select a 0-1 position fraction, and cite only exact fact_id values. An unsupported "
+        "claim is not "
         "allowed. Missing DOJ and sentiment evidence must not be filled from memory. Trader: "
         f"{trader.model_dump_json()} Risk reports: {_reports_payload(risk_reports)} "
         f"Available compact facts: {_facts_for(bundle, all_modalities)}"

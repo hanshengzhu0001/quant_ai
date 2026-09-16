@@ -31,6 +31,7 @@ quant-ai-build-evidence = "quant_ai.evidence_builder:main"
 quant-ai-extract-evidence = "quant_ai.evidence_extractor:main"
 quant-ai-add-market-evidence = "quant_ai.market_evidence:main"
 quant-ai-grounded-workflow = "quant_ai.grounded_workflow:main"
+quant-ai-evaluate = "quant_ai.evaluation:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
