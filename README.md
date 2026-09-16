@@ -21,8 +21,10 @@ collects cutoff-filtered SEC filings, prior-day ALFRED/FRED vintages, and an
 explicitly timestamped list of official company/regulatory documents. Raw
 responses are cached under `MyDrive/quant_ai/data/raw`; normalized bundles are
 written under `MyDrive/quant_ai/artifacts/evidence`. This stage makes no Gemini
-calls. Structured extraction from the filing text and grounded prediction are
-the next milestones. Local-model SFT/GRPO is also pending.
+calls. The notebook then writes `evidence_compact.json`, containing deterministic
+Apple annual metrics, compact macro trends, document excerpts, and citations to
+the raw evidence IDs. Grounded prediction is the next milestone. Local-model
+SFT/GRPO is also pending.
 
 When VS Code is connected to a Colab kernel, `/content/...` paths belong to the
 remote VM. Do not click them as local VS Code file links. Inspect persisted
@@ -110,5 +112,6 @@ quant-ai-build-evidence \
 - [x] Colab baseline notebook
 - [x] 使用 Gemini 完成真实 baseline smoke test
 - [x] point-in-time evidence bundle 与真实网络 smoke test
-- [ ] filing 结构化提取与 grounded prediction
+- [x] filing/macro/document 的结构化 compact evidence 提取
+- [ ] grounded prediction
 - [ ] walk-forward 无泄漏回测

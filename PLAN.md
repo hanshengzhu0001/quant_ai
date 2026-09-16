@@ -39,6 +39,13 @@ content-hashed and cached in Drive; normalized evidence enforces
 `available_at <= decision_time`. Missing credentials and post-cutoff documents
 are recorded as rejected inputs. This stage does not call Gemini or need a GPU.
 
+The deterministic compact extractor reduces each bundle to roughly 20–40
+citation-ready facts. For Apple it extracts annual product revenue, Services
+revenue and gross margin, and Greater China revenue; macro histories become the
+latest level plus short/long changes; official documents become bounded excerpts.
+Every compact fact cites one or more raw evidence IDs. Pages with insufficient
+downloaded text are warned or rejected instead of being treated as evidence.
+
 > 状态：执行基线（2026-08-25）
 > 目标硬件：Google Colab，单张 NVIDIA A100（按 40GB 设计；若实际分配 80GB，则仅提高余量，不改变实验口径）
 > 研究用途：本文档描述研究与回测系统，不构成投资建议，也不授权实盘交易。

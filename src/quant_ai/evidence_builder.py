@@ -380,6 +380,14 @@ def build_evidence(
             continue
         payload, document_meta = cache.fetch(document.url)
         document_text = html_to_text(payload)
+        if len(document_text) < 200:
+            rejected.append(
+                {
+                    "source": document.id,
+                    "reason": "downloaded page did not contain enough extractable text",
+                }
+            )
+            continue
         late_update = page_update_after_cutoff(document_text, config.decision_time)
         if late_update:
             rejected.append(

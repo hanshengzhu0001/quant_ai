@@ -1,0 +1,88 @@
+from datetime import datetime, timezone
+
+from quant_ai.evidence_builder import EvidenceBundle, EvidenceRecord
+from quant_ai.evidence_extractor import (
+    compact_evidence,
+    extract_apple_annual_facts,
+    extract_macro_facts,
+)
+
+
+def record(**updates):
+    values = {
+        "evidence_id": "sec.AAPL.10-k.sample",
+        "entity_id": "AAPL",
+        "modality": "fundamentals",
+        "fact": "",
+        "published_at": "2024-11-01T10:00:00Z",
+        "available_at": "2024-11-01T10:00:00Z",
+        "fetched_at": "2026-09-16T00:00:00Z",
+        "source": "test",
+        "source_url": "https://example.com",
+        "vendor_record_id": "sample",
+        "payload_sha256": "abc",
+        "raw_path": "/raw/sample",
+    }
+    values.update(updates)
+    return EvidenceRecord(**values)
+
+
+def test_extracts_apple_sales_and_margin_with_citations() -> None:
+    filing = record(
+        fact=(
+            "2024 Change 2023 Change 2022 "
+            "iPhone $ 201,183 — % $ 200,583 (2) % $ 205,489 "
+            "Mac 29,984 2 % 29,357 (27) % 40,177 "
+            "iPad 26,694 (6) % 28,300 (3) % 29,292 "
+            "Wearables, Home and Accessories 37,005 (7) % 39,845 (3) % 41,241 "
+            "Services (1) 96,169 13 % 85,200 9 % 78,129 "
+            "Gross margin: Products $ 109,633 $ 108,803 $ 114,728 "
+            "Services 71,050 60,345 56,054 Total gross margin $ 180,683 "
+            "Gross margin percentage: Products 37.2 % 36.5 % 36.3 % "
+            "Services 73.9 % 70.8 % 71.7 % "
+            "Greater China 66,952 (8) % 72,559 (2) % 74,200"
+        )
+    )
+    facts = {fact.fact_id: fact for fact in extract_apple_annual_facts(filing)}
+    assert facts["fundamentals.iphone_revenue.fy2024"].value == 201183
+    assert facts["fundamentals.services_revenue.fy2024"].value == 96169
+    assert facts["fundamentals.services_gross_margin_pct.fy2024"].value == 73.9
+    assert facts["fundamentals.greater_china_revenue.fy2024"].value == 66952
+    assert all(fact.source_evidence_ids == [filing.evidence_id] for fact in facts.values())
+
+
+def test_macro_history_becomes_latest_and_changes() -> None:
+    records = [
+        record(
+            evidence_id=f"fred.UNRATE.2024-{month:02d}-01.vintage",
+            entity_id="UNRATE",
+            modality="macro",
+            fact="unemployment",
+            event_time=f"2024-{month:02d}-01T00:00:00Z",
+            value=value,
+        )
+        for month, value in ((10, 4.1), (11, 4.2), (12, 4.1))
+    ]
+    facts = {fact.fact_id: fact for fact in extract_macro_facts(records)}
+    assert facts["macro.unrate.latest"].value == 4.1
+    assert facts["macro.unrate.short_change"].value == -0.1
+    assert len(facts["macro.unrate.long_change"].source_evidence_ids) == 2
+
+
+def test_empty_document_is_warned_and_not_used() -> None:
+    filing = record(fact="iPhone $ 201,183 — % $ 200,583")
+    empty_document = record(
+        evidence_id="document.doj",
+        modality="regulatory",
+        fact="Title only",
+        vendor_record_id="doj",
+    )
+    bundle = EvidenceBundle(
+        ticker="AAPL",
+        decision_time="2025-01-10T16:00:00-05:00",
+        generated_at=datetime.now(timezone.utc),
+        records=[filing, empty_document],
+    )
+    compact = compact_evidence(bundle, "hash")
+    assert all(fact.source_evidence_ids != ["document.doj"] for fact in compact.facts)
+    assert "document.doj" in compact.warnings[0]
