@@ -12,7 +12,7 @@ from typing import Any
 from quant_ai.evaluation import evaluate_artifact
 from quant_ai.evidence_extractor import CompactEvidenceBundle
 from quant_ai.evidence_quality import audit_evidence_coverage
-from quant_ai.grounded_workflow import run_file
+from quant_ai.grounded_workflow import WORKFLOW_PROTOCOL_VERSION, TradeDecision, run_file
 from quant_ai.provenance import write_json_atomic
 
 
@@ -64,10 +64,38 @@ def _baseline_comparison(study: dict[str, Any], decision_date: str, realized: st
     if len(matches) != 1:
         raise ValueError(f"study has {len(matches)} samples for {decision_date}")
     sample = matches[0]
+    baselines = dict(sample["baselines"])
+    if "buy_and_hold" in baselines and "always_buy_7d" not in baselines:
+        baselines["always_buy_7d"] = baselines.pop("buy_and_hold")
     return {
         name: {"action": action, "correct": action == realized}
-        for name, action in sample["baselines"].items()
+        for name, action in baselines.items()
     }
+
+
+def audit_decision_support(
+    decision: TradeDecision, bundle: CompactEvidenceBundle
+) -> dict[str, Any]:
+    """Flag strong regulatory conclusions absent from their cited compact facts."""
+    facts = {fact.fact_id: fact for fact in bundle.facts}
+    findings: list[dict[str, str]] = []
+    strong_terms = ("severe", "acute", "monetization", "fine", "financial impact")
+    for index, claim in enumerate(decision.claims):
+        cited = [facts[fact_id] for fact_id in claim.evidence_fact_ids]
+        if cited and all(fact.modality == "regulatory" for fact in cited):
+            support = " ".join(fact.statement.lower() for fact in cited)
+            unsupported = [
+                term for term in strong_terms if term in claim.text.lower() and term not in support
+            ]
+            if unsupported:
+                findings.append(
+                    {
+                        "code": "UNSUPPORTED_REGULATORY_STRENGTH",
+                        "field": f"claims[{index}]",
+                        "message": "Unsupported terms: " + ", ".join(unsupported),
+                    }
+                )
+    return {"valid_for_aggregation": not findings, "findings": findings}
 
 
 def run_controlled_batch(
@@ -79,10 +107,11 @@ def run_controlled_batch(
     decision_dates: list[date],
     model: str = "gemini-3.1-pro-preview",
     max_dates: int = 1,
-    max_requests_per_date: int = 11,
+    max_requests_per_date: int = 12,
     max_estimated_cost_per_date_usd: float = 5.0,
     input_usd_per_million: float = 2.0,
     output_usd_per_million: float = 12.0,
+    protocol_version: int = WORKFLOW_PROTOCOL_VERSION,
 ) -> Path:
     if max_dates < 1:
         raise ValueError("max_dates must be positive")
@@ -106,6 +135,7 @@ def run_controlled_batch(
         "status": "running",
         "created_at": created_at.isoformat(),
         "model": model,
+        "workflow_protocol_version": protocol_version,
         "replay_manifest_path": str(replay_manifest_path),
         "study_path": str(study_path),
         "evidence_replay_summary": replay_summary,
@@ -142,7 +172,9 @@ def run_controlled_batch(
         compact_path = Path(replay_entry["compact_path"])
         try:
             preflight = preflight_compact(compact_path, selected_date)
-            workflow_path = compact_path.with_name("grounded_workflow.json")
+            workflow_path = compact_path.with_name(
+                f"grounded_workflow.v{protocol_version}.json"
+            )
             reused = False
             if workflow_path.exists():
                 previous = json.loads(workflow_path.read_text())
@@ -150,6 +182,7 @@ def run_controlled_batch(
                     previous.get("status") == "succeeded"
                     and previous.get("model") == model
                     and previous.get("compact_sha256") == preflight["compact_sha256"]
+                    and previous.get("protocol_version") == protocol_version
                 )
             workflow_path = run_file(
                 compact_path,
@@ -159,10 +192,14 @@ def run_controlled_batch(
                 output_usd_per_million=output_usd_per_million,
                 max_requests=max_requests_per_date,
                 max_estimated_cost_usd=max_estimated_cost_per_date_usd,
+                protocol_version=protocol_version,
             )
             evaluation_path = evaluate_artifact(workflow_path, compact_path)
             workflow = json.loads(workflow_path.read_text())
             evaluation = json.loads(evaluation_path.read_text())
+            compact = CompactEvidenceBundle.model_validate_json(compact_path.read_bytes())
+            decision = TradeDecision.model_validate(workflow["decision"])
+            decision_audit = audit_decision_support(decision, compact)
             manifest["dates"][key] = {
                 "status": "succeeded",
                 "reused_success": reused,
@@ -171,6 +208,8 @@ def run_controlled_batch(
                 "evaluation_path": str(evaluation_path),
                 "usage": workflow.get("usage"),
                 "decision": workflow["decision"],
+                "decision_audit": decision_audit,
+                "valid_for_aggregation": decision_audit["valid_for_aggregation"],
                 "evaluation": {
                     "execution_date": evaluation["execution_date"],
                     "realized_label_7d": evaluation["realized_label_7d"],
@@ -180,6 +219,8 @@ def run_controlled_batch(
                         "benchmark_return"
                     ],
                     "alpha_7d": evaluation["horizons"]["7"]["alpha"],
+                    "target_exposure_fraction": evaluation["target_exposure_fraction"],
+                    "net_strategy_return_7d": evaluation["net_strategy_return_7d"],
                 },
                 "baselines": _baseline_comparison(
                     study, key, evaluation["realized_label_7d"]
@@ -210,7 +251,7 @@ def main() -> None:
     parser.add_argument("--date", type=date.fromisoformat, action="append", required=True)
     parser.add_argument("--model", default="gemini-3.1-pro-preview")
     parser.add_argument("--max-dates", type=int, default=1)
-    parser.add_argument("--max-requests-per-date", type=int, default=11)
+    parser.add_argument("--max-requests-per-date", type=int, default=12)
     parser.add_argument("--max-cost-per-date", type=float, default=5.0)
     args = parser.parse_args()
     api_key = __import__("os").environ.get("GOOGLE_API_KEY", "")

@@ -124,6 +124,7 @@ def test_cached_predictions_are_joined_without_api_calls(tmp_path) -> None:
         json.dumps(
             {
                 "status": "succeeded",
+                "protocol_version": 2,
                 "decision": {"action": "HOLD", "confidence": 0.75},
             }
         )
@@ -131,4 +132,5 @@ def test_cached_predictions_are_joined_without_api_calls(tmp_path) -> None:
     predictions, missing = find_cached_predictions(samples, tmp_path)
     assert predictions[0]["decision_date"] == sample["decision_date"]
     assert predictions[0]["predicted_action"] == "HOLD"
+    assert predictions[0]["protocol_version"] == 2
     assert sample["decision_date"] not in missing

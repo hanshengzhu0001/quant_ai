@@ -56,7 +56,7 @@ def test_workflow_preserves_roles_and_validates_every_stage() -> None:
                 action="HOLD",
                 confidence=0.6,
                 horizon_trading_days=7,
-                position_size_fraction=0.25,
+                position_size_fraction=0.0,
                 thesis="Mixed evidence.",
                 claims=[
                     CitedClaim(
@@ -124,7 +124,7 @@ def test_workflow_restores_all_checkpointed_stages_without_calls() -> None:
                 action="HOLD",
                 confidence=0.6,
                 horizon_trading_days=7,
-                position_size_fraction=0.25,
+                position_size_fraction=0.0,
                 thesis="Mixed.",
                 claims=[
                     CitedClaim(
@@ -193,6 +193,29 @@ def test_unknown_citation_is_rejected() -> None:
     )
     with pytest.raises(ValueError, match="unknown compact fact"):
         validate_citations(report, {"known.fact"})
+
+
+def test_directional_action_requires_positive_position_size() -> None:
+    with pytest.raises(ValueError, match="positive position_size_fraction"):
+        TradeDecision(
+            action="SELL",
+            confidence=0.75,
+            horizon_trading_days=7,
+            position_size_fraction=0.0,
+            thesis="Bearish.",
+            claims=[
+                CitedClaim(
+                    text="Price fell.",
+                    direction="bearish",
+                    evidence_fact_ids=["market.close.latest"],
+                )
+            ],
+            invalidation=CitedClaim(
+                text="Price recovers.",
+                direction="bullish",
+                evidence_fact_ids=["market.close.latest"],
+            ),
+        )
 
 
 def test_gemini_schema_removes_incompatible_additional_properties() -> None:

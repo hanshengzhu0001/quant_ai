@@ -312,12 +312,15 @@ def buy_and_hold_period_report(
 
 
 def find_cached_predictions(
-    samples: list[dict[str, Any]], artifact_root: Path
+    samples: list[dict[str, Any]],
+    artifact_root: Path,
+    *,
+    minimum_protocol_version: int = 2,
 ) -> tuple[list[dict[str, Any]], list[str]]:
     """Join successful grounded artifacts to labels without making API calls."""
     by_key = {(row["ticker"], row["decision_date"]): row for row in samples}
     predictions: dict[tuple[str, str], dict[str, Any]] = {}
-    for workflow_path in artifact_root.glob("**/grounded_workflow.json"):
+    for workflow_path in artifact_root.glob("**/grounded_workflow*.json"):
         compact_path = workflow_path.with_name("evidence_compact.json")
         if not compact_path.exists():
             continue
@@ -327,6 +330,8 @@ def find_cached_predictions(
         except (OSError, json.JSONDecodeError):
             continue
         if workflow.get("status") != "succeeded" or not workflow.get("decision"):
+            continue
+        if int(workflow.get("protocol_version", 1)) < minimum_protocol_version:
             continue
         decision_date = datetime.fromisoformat(compact["decision_time"]).date().isoformat()
         key = (compact["ticker"], decision_date)
@@ -343,6 +348,7 @@ def find_cached_predictions(
             "asset_return_7d": sample["outcomes"]["7"]["asset_return"],
             "benchmark_return_7d": sample["outcomes"]["7"]["benchmark_return"],
             "workflow_path": str(workflow_path),
+            "protocol_version": workflow["protocol_version"],
         }
     missing = [
         row["decision_date"]

@@ -16,7 +16,7 @@ def decision(action="HOLD", confidence=0.75):
         action=action,
         confidence=confidence,
         horizon_trading_days=7,
-        position_size_fraction=0.5,
+        position_size_fraction=0.0 if action == "HOLD" else 0.5,
         thesis="Test",
         claims=[claim],
         invalidation=claim,

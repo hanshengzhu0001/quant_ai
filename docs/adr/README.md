@@ -22,6 +22,7 @@ ADR 记录已经接受的研究与工程决定。它们解释“为什么这样�
 | [0007](0007-adaptive-routing-and-deployment.md) | 自适应 agent 路由与单 A100 部署边界 | Accepted | 尚未实现 |
 | [0008](0008-experiment-governance.md) | 预注册消融、成本门和停止条件 | Accepted | 部分实现 |
 | [0009](0009-controlled-paid-walkforward.md) | 单日期付费 replay、恢复、费用与 legacy 规则 | Accepted | runner 已实现 |
+| [0010](0010-action-exposure-and-decision-audit.md) | 动作/暴露一致性与 decision support audit | Accepted | protocol v2 已实现 |
 
 ## Innovation map
 

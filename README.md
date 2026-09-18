@@ -52,10 +52,11 @@ to run unless deterministic coverage and staleness checks pass. Annual Apple
 fundamental fact IDs are period-aware rather than hard-coded to FY2024.
 
 `notebooks/07_controlled_gemini_batch.ipynb` preflights and runs one eligible
-date (`2024-11-07`) by default. It caps requests and estimated cost, records API
-token usage, resumes validated agent checkpoints, reuses matching successful
-workflows, and immediately evaluates the fixed seven-session decision against
-the same-date deterministic baselines.
+date at a time. Protocol v2 currently targets `2024-11-14`, enforces coherent
+action/exposure semantics, audits unsupported regulatory severity, caps requests
+and cost, resumes agent checkpoints, and evaluates the fixed seven-session
+decision against same-date deterministic baselines. The original 2024-11-07
+protocol-v1 artifact remains preserved as a failed diagnostic sample.
 
 When VS Code is connected to a Colab kernel, `/content/...` paths belong to the
 remote VM. Do not click them as local VS Code file links. Inspect persisted

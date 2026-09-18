@@ -80,6 +80,15 @@ def evaluate_frames(
     predicted = decision.action.value
     correct = predicted == realized_label
     confidence_loss = (decision.confidence - (1.0 if correct else 0.0)) ** 2
+    signed_exposure = {
+        "BUY": decision.position_size_fraction,
+        "HOLD": 0.0,
+        "SELL": -decision.position_size_fraction,
+    }[predicted]
+    net_strategy_return = (
+        signed_exposure * realized_7d
+        - (round_trip_cost_bps / 10_000) * abs(signed_exposure)
+    )
     return {
         "evaluation_schema_version": 1,
         "decision_time": decision_time.isoformat(),
@@ -92,6 +101,8 @@ def evaluate_frames(
         "neutral_threshold_7d": round(neutral_threshold, 8),
         "predicted_action": predicted,
         "model_confidence": decision.confidence,
+        "target_exposure_fraction": signed_exposure,
+        "net_strategy_return_7d": round(net_strategy_return, 8),
         "realized_label_7d": realized_label,
         "action_correct": correct,
         "provisional_binary_confidence_loss": round(confidence_loss, 8),
@@ -120,10 +131,15 @@ def evaluate_artifact(
     compact = json.loads(compact_path.read_text())
     decision_payload = dict(workflow["decision"])
     original_horizon = decision_payload.get("horizon_trading_days")
+    original_position = decision_payload.get("position_size_fraction")
     # The first successful grounded artifact allowed the portfolio manager to
     # choose 1-60 days. Evaluation policy is fixed ex ante at seven days, so
     # migrate that artifact without pretending its original horizon was seven.
     decision_payload["horizon_trading_days"] = 7
+    if int(workflow.get("protocol_version", 1)) < 2:
+        decision_payload["position_size_fraction"] = (
+            0.0 if decision_payload.get("action") == "HOLD" else 1.0
+        )
     decision = TradeDecision.model_validate(decision_payload)
     decision_time = datetime.fromisoformat(compact["decision_time"])
     ticker = compact["ticker"]
@@ -152,9 +168,17 @@ def evaluate_artifact(
             "workflow_path": str(workflow_path),
             "compact_path": str(compact_path),
             "original_model_horizon_trading_days": original_horizon,
+            "original_model_position_size_fraction": original_position,
+            "workflow_protocol_version": workflow.get("protocol_version", 1),
         }
     )
-    target = output or workflow_path.with_name("evaluation.json")
+    protocol_version = int(workflow.get("protocol_version", 1))
+    default_name = (
+        f"evaluation.v{protocol_version}.json"
+        if protocol_version >= 2
+        else "evaluation.json"
+    )
+    target = output or workflow_path.with_name(default_name)
     write_json_atomic(target, report)
     return target
 

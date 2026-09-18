@@ -43,5 +43,6 @@ test sample。只有原始生成时 schema 已强制 `horizon_trading_days=7` �
 
 ## Current status
 
-受控 runner、usage/cost ledger、stage resume、success reuse、单日评分和 notebook 07 已实现。
-2024-11-07 尚待在 Colab 执行。
+2024-11-07 已完成：11 次请求、估算费用 $0.341508，SELL 对实际 HOLD，分类错误；同时发现
+SELL/zero-position 语义冲突和 unsupported regulatory strength。原结果保留为 protocol-v1
+diagnostic；后续处理由 ADR-0010 的 protocol v2 接替。

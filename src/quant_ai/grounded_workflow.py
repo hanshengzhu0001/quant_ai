@@ -12,11 +12,13 @@ from enum import Enum
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from quant_ai.evidence_extractor import CompactEvidenceBundle
 from quant_ai.evidence_quality import audit_evidence_coverage
 from quant_ai.provenance import write_json_atomic
+
+WORKFLOW_PROTOCOL_VERSION = 2
 
 
 class Direction(str, Enum):
@@ -59,6 +61,14 @@ class TradeDecision(BaseModel):
     claims: list[CitedClaim] = Field(min_length=1)
     invalidation: CitedClaim
     missing_data: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def action_matches_position_size(self):
+        if self.action == TradeAction.HOLD and self.position_size_fraction != 0:
+            raise ValueError("HOLD requires position_size_fraction=0")
+        if self.action in {TradeAction.BUY, TradeAction.SELL} and self.position_size_fraction <= 0:
+            raise ValueError("BUY/SELL require a positive position_size_fraction")
+        return self
 
 
 class TradeProposal(BaseModel):
@@ -232,8 +242,10 @@ def run_tradingagents_style(
     final_prompt = (
         "Act as the TradingAgents portfolio manager. Make the final BUY/HOLD/SELL decision. "
         "Use the supplied trader and three risk reports, keep the fixed 7-trading-day horizon, "
-        "select a 0-1 position fraction, and cite only exact fact_id values. An unsupported "
-        "claim is not "
+        "and cite only exact fact_id values. position_size_fraction is absolute new exposure: "
+        "it must be 0 for HOLD and strictly positive for BUY/SELL. Do not call regulatory risk "
+        "severe or claim financial/monetization impact unless a cited fact explicitly supports "
+        "that wording. An unsupported claim is not "
         "allowed. Missing DOJ and sentiment evidence must not be filled from memory. Trader: "
         f"{trader.model_dump_json()} Risk reports: {_reports_payload(risk_reports)} "
         f"Available compact facts: {_facts_for(bundle, all_modalities)}"
@@ -303,6 +315,7 @@ def run_file(
     output_usd_per_million: float = 12.0,
     max_requests: int | None = None,
     max_estimated_cost_usd: float | None = None,
+    protocol_version: int = WORKFLOW_PROTOCOL_VERSION,
 ) -> Path:
     payload = compact_path.read_bytes()
     bundle = CompactEvidenceBundle.model_validate_json(payload)
@@ -313,12 +326,16 @@ def run_file(
             "evidence coverage gate rejected paid prediction: "
             + "; ".join(coverage["blockers"])
         )
-    output = compact_path.with_name("grounded_workflow.json")
+    output = compact_path.with_name(f"grounded_workflow.v{protocol_version}.json")
     compact_sha256 = hashlib.sha256(payload).hexdigest()
     artifact: dict[str, Any] | None = None
     if output.exists():
         candidate = json.loads(output.read_text())
-        if candidate.get("model") == model and candidate.get("compact_sha256") == compact_sha256:
+        if (
+            candidate.get("model") == model
+            and candidate.get("compact_sha256") == compact_sha256
+            and candidate.get("protocol_version") == protocol_version
+        ):
             if candidate.get("status") == "succeeded":
                 return output
             artifact = candidate
@@ -328,6 +345,7 @@ def run_file(
             "status": "running",
             "created_at": datetime.now(timezone.utc).isoformat(),
             "model": model,
+            "protocol_version": protocol_version,
             "compact_sha256": compact_sha256,
             "stages": {},
             "usage": {"calls": [], "totals": {}},
