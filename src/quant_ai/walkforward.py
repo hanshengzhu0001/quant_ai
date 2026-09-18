@@ -206,10 +206,15 @@ def score_predictions(
         correct = float(actual == predicted)
         confidence = float(row.get("confidence", 1.0))
         confidence_pairs.append((confidence, correct))
-        exposure = EXPOSURE[predicted]
+        exposure = float(row.get("target_exposure_fraction", EXPOSURE[predicted]))
         asset_return = float(row["asset_return_7d"])
         benchmark_return = float(row["benchmark_return_7d"])
-        net_return = exposure * asset_return - (cost if exposure else 0.0)
+        net_return = float(
+            row.get(
+                "net_strategy_return_7d",
+                exposure * asset_return - cost * abs(exposure),
+            )
+        )
         strategy_returns.append(net_return)
         alphas.append(net_return - exposure * benchmark_return)
         if predicted == "HOLD" and confidence >= 0.7 and actual != "HOLD":

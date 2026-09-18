@@ -58,6 +58,11 @@ and cost, resumes agent checkpoints, and evaluates the fixed seven-session
 decision against same-date deterministic baselines. The original 2024-11-07
 protocol-v1 artifact remains preserved as a failed diagnostic sample.
 
+`notebooks/08_complete_first_fold.ipynb` runs the remaining three eligible
+protocol-v2 dates with both per-date and whole-batch budgets. It then aggregates
+formal classification metrics across all v2 dates while restricting trading
+metrics to chronological non-overlapping 7-session windows.
+
 When VS Code is connected to a Colab kernel, `/content/...` paths belong to the
 remote VM. Do not click them as local VS Code file links. Inspect persisted
 results through Google Drive (`MyDrive/quant_ai/artifacts`) or with Python in a

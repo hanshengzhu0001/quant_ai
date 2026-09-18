@@ -109,6 +109,8 @@ def run_controlled_batch(
     max_dates: int = 1,
     max_requests_per_date: int = 12,
     max_estimated_cost_per_date_usd: float = 5.0,
+    max_total_requests: int | None = None,
+    max_total_estimated_cost_usd: float | None = None,
     input_usd_per_million: float = 2.0,
     output_usd_per_million: float = 12.0,
     protocol_version: int = WORKFLOW_PROTOCOL_VERSION,
@@ -153,14 +155,39 @@ def run_controlled_batch(
             "max_dates": max_dates,
             "max_requests_per_date": max_requests_per_date,
             "max_estimated_cost_per_date_usd": max_estimated_cost_per_date_usd,
+            "max_total_requests": max_total_requests,
+            "max_total_estimated_cost_usd": max_total_estimated_cost_usd,
             "input_usd_per_million": input_usd_per_million,
             "output_usd_per_million_including_thinking": output_usd_per_million,
         },
         "dates": {},
     }
     write_json_atomic(output, manifest)
+    batch_requests = 0
+    batch_cost = 0.0
     for selected_date in decision_dates:
         key = selected_date.isoformat()
+        if (
+            max_total_requests is not None
+            and batch_requests + max_requests_per_date > max_total_requests
+        ):
+            manifest["dates"][key] = {
+                "status": "budget_blocked",
+                "error": "remaining total request budget cannot fund one bounded date",
+            }
+            write_json_atomic(output, manifest)
+            continue
+        if (
+            max_total_estimated_cost_usd is not None
+            and batch_cost + max_estimated_cost_per_date_usd
+            > max_total_estimated_cost_usd
+        ):
+            manifest["dates"][key] = {
+                "status": "budget_blocked",
+                "error": "remaining total cost budget cannot fund one bounded date",
+            }
+            write_json_atomic(output, manifest)
+            continue
         replay_entry = replay.get("dates", {}).get(key)
         if not replay_entry or replay_entry.get("status") != "eligible":
             manifest["dates"][key] = {
@@ -170,14 +197,16 @@ def run_controlled_batch(
             write_json_atomic(output, manifest)
             continue
         compact_path = Path(replay_entry["compact_path"])
+        workflow_path = compact_path.with_name(
+            f"grounded_workflow.v{protocol_version}.json"
+        )
+        usage_before = {"requests_attempted": 0, "estimated_cost_usd": 0.0}
         try:
             preflight = preflight_compact(compact_path, selected_date)
-            workflow_path = compact_path.with_name(
-                f"grounded_workflow.v{protocol_version}.json"
-            )
             reused = False
             if workflow_path.exists():
                 previous = json.loads(workflow_path.read_text())
+                usage_before = (previous.get("usage") or {}).get("totals") or usage_before
                 reused = (
                     previous.get("status") == "succeeded"
                     and previous.get("model") == model
@@ -231,6 +260,25 @@ def run_controlled_batch(
                 "status": "failed",
                 "error": f"{type(exc).__name__}: {exc}",
             }
+        if workflow_path.exists():
+            latest_workflow = json.loads(workflow_path.read_text())
+            usage_after = (latest_workflow.get("usage") or {}).get("totals") or {}
+            incremental_requests = max(
+                0,
+                int(usage_after.get("requests_attempted", 0))
+                - int(usage_before.get("requests_attempted", 0)),
+            )
+            incremental_cost = max(
+                0.0,
+                float(usage_after.get("estimated_cost_usd", 0.0))
+                - float(usage_before.get("estimated_cost_usd", 0.0)),
+            )
+            batch_requests += incremental_requests
+            batch_cost += incremental_cost
+            manifest["dates"][key]["incremental_usage_this_batch"] = {
+                "requests_attempted": incremental_requests,
+                "estimated_cost_usd": round(incremental_cost, 6),
+            }
         write_json_atomic(output, manifest)
     statuses = [item["status"] for item in manifest["dates"].values()]
     manifest["status"] = "completed"
@@ -238,6 +286,9 @@ def run_controlled_batch(
         "succeeded": statuses.count("succeeded"),
         "blocked": statuses.count("blocked"),
         "failed": statuses.count("failed"),
+        "budget_blocked": statuses.count("budget_blocked"),
+        "incremental_requests": batch_requests,
+        "incremental_estimated_cost_usd": round(batch_cost, 6),
     }
     write_json_atomic(output, manifest)
     return output
@@ -253,6 +304,8 @@ def main() -> None:
     parser.add_argument("--max-dates", type=int, default=1)
     parser.add_argument("--max-requests-per-date", type=int, default=12)
     parser.add_argument("--max-cost-per-date", type=float, default=5.0)
+    parser.add_argument("--max-total-requests", type=int)
+    parser.add_argument("--max-total-cost", type=float)
     args = parser.parse_args()
     api_key = __import__("os").environ.get("GOOGLE_API_KEY", "")
     if not api_key:
@@ -267,6 +320,8 @@ def main() -> None:
         max_dates=args.max_dates,
         max_requests_per_date=args.max_requests_per_date,
         max_estimated_cost_per_date_usd=args.max_cost_per_date,
+        max_total_requests=args.max_total_requests,
+        max_total_estimated_cost_usd=args.max_total_cost,
     )
     print(json.dumps(json.loads(output.read_text()), indent=2))
 

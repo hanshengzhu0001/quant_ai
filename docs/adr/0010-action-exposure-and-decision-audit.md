@@ -39,4 +39,7 @@ audit、成本和恢复行为通过，才扩展到 2024-11-21、2024-11-29 和 2
 ## Current status
 
 Protocol v2 schema、独立输出路径、signed exposure scoring、regulatory support audit 和 legacy
-baseline rename 已实现；2024-11-14 尚待运行。
+baseline rename 已实现。2024-11-14 的 protocol v2 验证已运行：decision audit 通过，
+HOLD 与零暴露一致，11 次请求的估算成本为 $0.326222；但实际 7 日标签为 BUY，说明协议修复成功
+并不等于预测有效。剩余三个 eligible 日期将通过 notebook 08 在批次总请求和总费用上限下运行，
+并只把 protocol v2 且 audit 通过的结果纳入正式汇总。

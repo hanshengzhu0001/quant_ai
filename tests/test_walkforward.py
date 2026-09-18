@@ -96,6 +96,25 @@ def test_metrics_and_high_confidence_hold_error() -> None:
     assert report["mean_net_strategy_return"] == 0.0145
 
 
+def test_metrics_respect_fractional_exposure_and_precomputed_cost() -> None:
+    report = score_predictions(
+        [
+            {
+                "decision_date": "2025-01-01",
+                "realized_label_7d": "BUY",
+                "predicted_action": "BUY",
+                "confidence": 0.8,
+                "asset_return_7d": 0.04,
+                "benchmark_return_7d": 0.01,
+                "target_exposure_fraction": 0.25,
+                "net_strategy_return_7d": 0.00975,
+            }
+        ]
+    )
+    assert report["cumulative_net_strategy_return"] == 0.00975
+    assert report["mean_exposure_adjusted_alpha"] == 0.00725
+
+
 def test_all_baselines_are_scored() -> None:
     samples = build_labeled_samples(price_frame(), price_frame(), ticker="TEST")
     reports = baseline_reports(samples)

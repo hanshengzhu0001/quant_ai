@@ -393,7 +393,8 @@ GRPO 每个 prompt 需要多条 rollout，显存之外还受生成时间限制�
 - [ ] 在 period-aware SEC 提取通过后运行付费的 walk-forward test folds。
 - [x] 实现默认单日期的 Gemini request/cost gate、stage resume 与自动 7 日评分。
 - [x] 运行并审计 2024-11-07；保留错误预测和 protocol-v1 语义缺陷。
-- [ ] 用 protocol v2 验证 2024-11-14，之后才扩展其余 eligible dates。
+- [x] 用 protocol v2 验证 2024-11-14：schema、引用 audit、7 日协议和成本记录均通过；预测 HOLD，实际标签 BUY。
+- [ ] 用 notebook 08 在总计 36 请求 / $3 估算成本硬上限内完成剩余 2024-11-21、2024-11-29、2024-12-06，并生成仅含 protocol v2 的首折汇总。
 - [ ] 与简单基线比较并生成置信区间。
 
 **Gate:** 会计恒等式、现金/仓位和费用测试通过；零成本与有成本结果均报告。
