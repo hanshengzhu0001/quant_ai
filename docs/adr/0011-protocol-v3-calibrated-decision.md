@@ -53,3 +53,11 @@ risk debate → portfolio manager 拓扑，但以下内容标记为 `original_ex
 Fold 1 的五个 eligible 日期上，冻结前的离线锚输出为 HOLD、BUY、BUY、BUY、BUY，并与已知标签
 一致；这是开发集诊断，不计为性能。自此冻结锚计算和 ±0.20 action threshold。下一阶段使用 fold 2，
 offline preflight 不展示 realized labels；在看到 fold-2 outcomes 前不得修改锚或阈值。
+
+## First prospective result and protocol defect
+
+预注册的 2024-12-13 v3 决策为 BUY（0.85），实际 7 日标签 BUY；0.5 暴露的成本后收益为
++2.01%，multiclass Brier 为 0.035，估算成本 $0.364164。动作预测保留为真实 prospective
+结果。但 attribution 仅包含 market、fundamentals、regulatory，遗漏 macro、news 和 sentiment
+abstention，违反“报告每个模态”的原定要求。旧 artifact 不覆盖、不付费重跑；加强后的 audit
+将其排除在严格 aggregation 之外。完整六模态 contract 从 protocol v4 开始强制执行。

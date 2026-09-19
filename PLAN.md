@@ -397,7 +397,8 @@ GRPO 每个 prompt 需要多条 rollout，显存之外还受生成时间限制�
 - [x] 用 archived notebook 08 完成剩余三个日期并生成 protocol-v2 首折汇总：4/4 高置信度 HOLD、4/4 实际 BUY，确认系统性趋势漏判。
 - [x] Protocol v3：离线验证三分类概率、趋势锚、新鲜度和模态贡献 schema，未在验证前进行付费推理。
 - [x] 冻结 v3 趋势锚与 ±0.20 阈值；完成未见 fold 2 的无标签 evidence/anchor preflight，六个日期均 eligible。
-- [ ] 用 notebook 10 仅运行预注册的首个 fold-2 日期 2024-12-13；审计概率、模态贡献、引用、成本和三分类评分后才扩展。
+- [x] 用 notebook 10 运行预注册的 2024-12-13：BUY 命中，净收益 +2.01%，但发现 macro/news/sentiment attribution 缺失。
+- [ ] Protocol v4 修复全模态 attribution contract；先用缓存免费重审 v3，再对下一个预注册日期运行 v4。
 - [ ] 与简单基线比较并生成置信区间。
 
 **Gate:** 会计恒等式、现金/仓位和费用测试通过；零成本与有成本结果均报告。

@@ -49,7 +49,9 @@ does not display realized labels, preserving the prospective evaluation gate.
 `notebooks/10_protocol_v3_single_date.ipynb` preregisters `2024-12-13`, the
 first eligible unseen fold-2 date, and runs at most one protocol-v3 prediction.
 Its paid cell is capped at 12 requests and $1 estimated cost; v3 artifacts do
-not overwrite protocol v2.
+not overwrite protocol v2. The prediction was correct, but its incomplete
+modality-attribution list is retained as a protocol defect and excluded by the
+strengthened formal audit; protocol v4 requires all six modality entries.
 
 The active notebook path is therefore `01 → 02 → 05 → 06 → 09 → 10`. Completed
 one-off prediction/evaluation and protocol-v2 notebooks are retained under

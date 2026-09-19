@@ -1,6 +1,11 @@
 from quant_ai.evidence_extractor import CompactEvidenceBundle, CompactFact
 from quant_ai.gemini_batch import audit_decision_support, preflight_compact
-from quant_ai.grounded_workflow import CitedClaim, TradeDecision
+from quant_ai.grounded_workflow import (
+    ActionProbabilities,
+    CitedClaim,
+    ModalityContribution,
+    TradeDecision,
+)
 
 
 def test_preflight_records_period_and_sources(tmp_path) -> None:
@@ -105,3 +110,55 @@ def test_audit_rejects_unsupported_regulatory_severity() -> None:
     audit = audit_decision_support(decision, bundle)
     assert audit["valid_for_aggregation"] is False
     assert audit["findings"][0]["code"] == "UNSUPPORTED_REGULATORY_STRENGTH"
+
+
+def test_v3_audit_requires_every_modality_including_sentiment_abstention() -> None:
+    bundle = CompactEvidenceBundle(
+        ticker="AAPL",
+        decision_time="2024-12-13T16:00:00-05:00",
+        generated_at="2026-09-19T00:00:00Z",
+        source_bundle_sha256="source",
+        facts=[
+            CompactFact(
+                fact_id="market.return_5d",
+                modality="market",
+                statement="Price rose.",
+                as_of="2024-12-13",
+                source_evidence_ids=["market.raw"],
+            ),
+            CompactFact(
+                fact_id="macro.rate",
+                modality="macro",
+                statement="Rates were known.",
+                as_of="2024-12-12",
+                source_evidence_ids=["fred.raw"],
+            ),
+        ],
+    )
+    claim = CitedClaim(
+        text="Price rose.", direction="bullish", evidence_fact_ids=["market.return_5d"]
+    )
+    decision = TradeDecision(
+        action="BUY",
+        confidence=0.7,
+        horizon_trading_days=7,
+        position_size_fraction=0.5,
+        thesis="Bullish.",
+        claims=[claim],
+        invalidation=claim,
+        action_probabilities=ActionProbabilities(buy=0.7, hold=0.2, sell=0.1),
+        modality_contributions=[
+            ModalityContribution(
+                modality="market",
+                direction="bullish",
+                weight=1.0,
+                rationale="Trend.",
+                evidence_fact_ids=["market.return_5d"],
+            )
+        ],
+    )
+    audit = audit_decision_support(decision, bundle)
+    assert audit["valid_for_aggregation"] is False
+    assert audit["findings"][0]["code"] == "MISSING_MODALITY_CONTRIBUTION"
+    assert "macro" in audit["findings"][0]["message"]
+    assert "sentiment" in audit["findings"][0]["message"]

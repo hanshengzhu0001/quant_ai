@@ -261,11 +261,19 @@ def test_protocol_v3_probabilities_and_selected_action_are_consistent() -> None:
         action_probabilities=ActionProbabilities(buy=0.6, hold=0.3, sell=0.1),
         modality_contributions=[
             ModalityContribution(
-                modality="market",
-                direction="bullish",
-                weight=1.0,
-                rationale="Positive trend.",
-                evidence_fact_ids=["market.close.latest"],
+                modality=modality,
+                direction="bullish" if modality == "market" else "neutral",
+                weight=1.0 if modality == "market" else 0.0,
+                rationale="Positive trend." if modality == "market" else "No contribution.",
+                evidence_fact_ids=["market.close.latest"] if modality == "market" else [],
+            )
+            for modality in (
+                "market",
+                "fundamentals",
+                "macro",
+                "news",
+                "regulatory",
+                "sentiment",
             )
         ],
     )

@@ -95,6 +95,28 @@ def audit_decision_support(
                         "message": "Unsupported terms: " + ", ".join(unsupported),
                     }
                 )
+    if decision.action_probabilities is not None:
+        contributions = decision.modality_contributions or []
+        expected_modalities = {fact.modality for fact in bundle.facts} | {"sentiment"}
+        actual_modalities = {item.modality for item in contributions}
+        missing_modalities = sorted(expected_modalities - actual_modalities)
+        if missing_modalities:
+            findings.append(
+                {
+                    "code": "MISSING_MODALITY_CONTRIBUTION",
+                    "field": "modality_contributions",
+                    "message": "Missing modalities: " + ", ".join(missing_modalities),
+                }
+            )
+        for index, contribution in enumerate(contributions):
+            if contribution.weight > 0 and not contribution.evidence_fact_ids:
+                findings.append(
+                    {
+                        "code": "UNCITED_MODALITY_CONTRIBUTION",
+                        "field": f"modality_contributions[{index}]",
+                        "message": "Positive modality weight requires cited evidence.",
+                    }
+                )
     return {"valid_for_aggregation": not findings, "findings": findings}
 
 

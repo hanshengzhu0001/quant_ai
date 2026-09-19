@@ -20,7 +20,7 @@ from quant_ai.evidence_quality import audit_evidence_coverage
 from quant_ai.provenance import write_json_atomic
 
 WORKFLOW_PROTOCOL_VERSION = 2
-LATEST_EXPERIMENTAL_PROTOCOL_VERSION = 3
+LATEST_EXPERIMENTAL_PROTOCOL_VERSION = 4
 
 
 class Direction(str, Enum):
@@ -180,7 +180,9 @@ def evidence_freshness(bundle: CompactEvidenceBundle) -> dict[str, dict[str, flo
     return result
 
 
-def validate_protocol_v3(decision: TradeDecision) -> None:
+def validate_protocol_v3(
+    decision: TradeDecision, *, require_all_modalities: bool = False
+) -> None:
     if decision.action_probabilities is None or decision.modality_contributions is None:
         raise ValueError("protocol v3 requires probabilities and modality contributions")
     probabilities = {
@@ -197,6 +199,20 @@ def validate_protocol_v3(decision: TradeDecision) -> None:
     modalities = [item.modality for item in decision.modality_contributions]
     if len(modalities) != len(set(modalities)):
         raise ValueError("protocol v3 modality contributions must be unique")
+    required_modalities = {
+        "market",
+        "fundamentals",
+        "macro",
+        "news",
+        "regulatory",
+        "sentiment",
+    }
+    if require_all_modalities and set(modalities) != required_modalities:
+        missing = sorted(required_modalities - set(modalities))
+        extra = sorted(set(modalities) - required_modalities)
+        raise ValueError(
+            f"protocol v3 requires all modality contributions; missing={missing}, extra={extra}"
+        )
     total_weight = sum(item.weight for item in decision.modality_contributions)
     if abs(total_weight - 1.0) > 1e-6:
         raise ValueError("protocol v3 modality contribution weights must sum to 1")
@@ -381,10 +397,18 @@ def run_tradingagents_style(
     protocol_guidance = ""
     if protocol_version >= 3:
         anchor = market_trend_anchor(bundle)
+        contribution_guidance = (
+            "Report exactly one contribution for each of market, fundamentals, macro, news, "
+            "regulatory, and sentiment, including zero-weight abstentions when evidence is absent; "
+            "all weights must sum to 1 and every positive weight must cite evidence. "
+            if protocol_version >= 4
+            else "Report each material modality's directional contribution and normalized weight. "
+        )
         protocol_guidance = (
             " Protocol v3 requirements: return estimated BUY/HOLD/SELL probabilities that sum "
-            "to 1; action must be their argmax and confidence must equal that probability. Report "
-            "each modality's directional contribution and normalized weight. Missing data "
+            "to 1; action must be their argmax and confidence must equal that probability. "
+            + contribution_guidance
+            + "Missing data "
             "increases "
             "uncertainty but is not evidence for HOLD. For this seven-session horizon, distinguish "
             "trend continuation from mean reversion: RSI above 70 or price above an upper "
@@ -413,7 +437,7 @@ def run_tradingagents_style(
     )
     validate_citations(decision, known)
     if protocol_version >= 3:
-        validate_protocol_v3(decision)
+        validate_protocol_v3(decision, require_all_modalities=protocol_version >= 4)
     if checkpoint:
         checkpoint("portfolio_manager", decision)
     return reports, decision
