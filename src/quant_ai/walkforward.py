@@ -197,6 +197,8 @@ def score_predictions(
     strategy_returns: list[float] = []
     alphas: list[float] = []
     confidence_pairs: list[tuple[float, float]] = []
+    multiclass_briers: list[float] = []
+    multiclass_log_losses: list[float] = []
     high_confidence_hold_errors = 0
     cost = round_trip_cost_bps / 10_000
     for row in sorted(rows, key=lambda item: item["decision_date"]):
@@ -206,6 +208,21 @@ def score_predictions(
         correct = float(actual == predicted)
         confidence = float(row.get("confidence", 1.0))
         confidence_pairs.append((confidence, correct))
+        raw_probabilities = row.get("action_probabilities")
+        if raw_probabilities:
+            probabilities = {
+                str(label).upper(): float(probability)
+                for label, probability in raw_probabilities.items()
+            }
+            if set(probabilities) != set(ACTIONS):
+                raise ValueError("action_probabilities must contain BUY, HOLD, and SELL")
+            multiclass_briers.append(
+                sum(
+                    (probability - (1.0 if label == actual else 0.0)) ** 2
+                    for label, probability in probabilities.items()
+                )
+            )
+            multiclass_log_losses.append(-math.log(max(probabilities[actual], 1e-15)))
         exposure = float(row.get("target_exposure_fraction", EXPOSURE[predicted]))
         asset_return = float(row["asset_return_7d"])
         benchmark_return = float(row["benchmark_return_7d"])
@@ -244,6 +261,16 @@ def score_predictions(
         "balanced_accuracy": round(sum(recalls) / len(recalls), 8),
         "binary_confidence_brier": round(brier, 8),
         "confidence_ece_5bin": round(ece, 8),
+        "multiclass_brier": (
+            round(sum(multiclass_briers) / len(multiclass_briers), 8)
+            if multiclass_briers
+            else None
+        ),
+        "multiclass_log_loss": (
+            round(sum(multiclass_log_losses) / len(multiclass_log_losses), 8)
+            if multiclass_log_losses
+            else None
+        ),
         "mean_net_strategy_return": round(sum(strategy_returns) / len(rows), 8),
         "cumulative_net_strategy_return": round(math.prod(1 + r for r in strategy_returns) - 1, 8),
         "maximum_drawdown": round(_maximum_drawdown(strategy_returns), 8),
@@ -251,6 +278,7 @@ def score_predictions(
         "high_confidence_hold_errors": high_confidence_hold_errors,
         "notes": [
             "Brier/ECE treat stated confidence as confidence that the selected class is correct.",
+            "Multiclass Brier/log-loss are reported when full class probabilities are available.",
             "Portfolio statistics require non-overlapping evaluation rows; use fold test dates.",
         ],
     }

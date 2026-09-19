@@ -399,7 +399,8 @@ GRPO 每个 prompt 需要多条 rollout，显存之外还受生成时间限制�
 - [x] 冻结 v3 趋势锚与 ±0.20 阈值；完成未见 fold 2 的无标签 evidence/anchor preflight，六个日期均 eligible。
 - [x] 用 notebook 10 运行预注册的 2024-12-13：BUY 命中，净收益 +2.01%，但发现 macro/news/sentiment attribution 缺失。
 - [x] 用缓存免费重审 v3，确认 `MISSING_MODALITY_CONTRIBUTION` 且零增量费用。
-- [ ] 用 notebook 11 对预注册日期 2024-12-20 运行 protocol v4 完整六模态 attribution contract。
+- [x] 用 notebook 11 运行 2024-12-20：六模态 audit 通过，但高置信度 BUY 实际 SELL，净收益 -0.66%。
+- [ ] 冻结 protocol v4，用 notebook 12 完成 fold 2 剩余四日并汇总三分类校准、非重叠收益与基线。
 - [ ] 与简单基线比较并生成置信区间。
 
 **Gate:** 会计恒等式、现金/仓位和费用测试通过；零成本与有成本结果均报告。

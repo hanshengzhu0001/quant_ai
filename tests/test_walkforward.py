@@ -115,6 +115,24 @@ def test_metrics_respect_fractional_exposure_and_precomputed_cost() -> None:
     assert report["mean_exposure_adjusted_alpha"] == 0.00725
 
 
+def test_metrics_score_full_three_class_probabilities() -> None:
+    report = score_predictions(
+        [
+            {
+                "decision_date": "2025-01-01",
+                "realized_label_7d": "SELL",
+                "predicted_action": "BUY",
+                "confidence": 0.85,
+                "action_probabilities": {"buy": 0.85, "hold": 0.1, "sell": 0.05},
+                "asset_return_7d": -0.04,
+                "benchmark_return_7d": -0.01,
+            }
+        ]
+    )
+    assert report["multiclass_brier"] == 1.635
+    assert report["multiclass_log_loss"] == 2.99573227
+
+
 def test_all_baselines_are_scored() -> None:
     samples = build_labeled_samples(price_frame(), price_frame(), ticker="TEST")
     reports = baseline_reports(samples)

@@ -58,7 +58,13 @@ strengthened formal audit; protocol v4 requires all six modality entries.
 complete six-modality attribution contract. Its paid cell retains the same
 12-request and $1 estimated-cost limits.
 
-The active notebook path is therefore `01 → 02 → 05 → 06 → 09 → 10 → 11`. Completed
+`notebooks/12_complete_protocol_v4_fold.ipynb` runs the four remaining dates
+under the frozen v4 protocol, with 48-request/$4 whole-batch caps. Its report
+adds multiclass Brier/log-loss and separates classification dates from
+non-overlapping trading windows; the known-outcome v3 date is explicitly
+excluded rather than rerun.
+
+The active notebook path is therefore `01 → 02 → 05 → 06 → 09 → 10 → 11 → 12`. Completed
 one-off prediction/evaluation and protocol-v2 notebooks are retained under
 `notebooks/archive/` for audit and ablation work; they are not part of the
 current execution path. Their cell outputs are intentionally cleared because

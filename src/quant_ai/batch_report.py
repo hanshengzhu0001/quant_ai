@@ -32,6 +32,7 @@ def build_protocol_report(
     artifact_root: Path,
     output: Path,
     protocol_version: int = 2,
+    excluded_eligible_dates: set[str] | None = None,
 ) -> Path:
     study = json.loads(study_path.read_text())
     replay = json.loads(replay_manifest_path.read_text())
@@ -42,6 +43,7 @@ def build_protocol_report(
         if value["status"] == "eligible"
     }
     eligible_dates = set(eligible_compacts)
+    protocol_exclusions = excluded_eligible_dates or set()
     rows: dict[str, dict[str, Any]] = {}
     excluded: list[dict[str, str]] = []
     total_cost = 0.0
@@ -78,6 +80,11 @@ def build_protocol_report(
             "exit_session_index": sample["exit_session_index"],
             "predicted_action": decision.action.value,
             "confidence": decision.confidence,
+            "action_probabilities": (
+                decision.action_probabilities.model_dump(mode="json")
+                if decision.action_probabilities
+                else None
+            ),
             "realized_label_7d": evaluation["realized_label_7d"],
             "asset_return_7d": evaluation["horizons"]["7"]["asset_return"],
             "benchmark_return_7d": evaluation["horizons"]["7"]["benchmark_return"],
@@ -110,7 +117,8 @@ def build_protocol_report(
             "blocked_dates": sorted(set(replay["dates"]) - eligible_dates),
         },
         "formal_prediction_count": len(ordered),
-        "pending_eligible_dates": sorted(eligible_dates - set(rows)),
+        "pending_eligible_dates": sorted(eligible_dates - set(rows) - protocol_exclusions),
+        "protocol_excluded_eligible_dates": sorted(protocol_exclusions),
         "excluded": excluded,
         "usage": {
             "requests_attempted": total_requests,
@@ -137,12 +145,16 @@ def main() -> None:
     parser.add_argument("--replay-manifest", type=Path, required=True)
     parser.add_argument("--artifact-root", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--protocol-version", type=int, default=2)
+    parser.add_argument("--exclude-date", action="append", default=[])
     args = parser.parse_args()
     target = build_protocol_report(
         study_path=args.study,
         replay_manifest_path=args.replay_manifest,
         artifact_root=args.artifact_root,
         output=args.output,
+        protocol_version=args.protocol_version,
+        excluded_eligible_dates=set(args.exclude_date),
     )
     print(json.dumps(json.loads(target.read_text()), indent=2))
 

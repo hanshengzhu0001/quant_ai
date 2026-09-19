@@ -22,6 +22,10 @@ abstention 被遗漏；旧 audit 没有捕获该 schema 语义缺陷。
 
 下一预注册测试日期为 fold 2 的第二个日期 `2024-12-20`，通过 notebook 11 单日期运行。
 
+该日期已完成：六模态 contract 与 audit 均通过；模型以 0.85 概率预测 BUY，实际为 SELL。
+资产收益 -4.29%，0.15 暴露的成本后收益 -0.66%，multiclass Brier 1.635。该失败不用于
+修改已冻结的锚、阈值或 prompt；notebook 12 将以相同 v4 协议完成剩余四个日期。
+
 ## Consequences
 
 v3 的正确方向预测可作为真实 prospective 诊断结果报告，但不进入严格 attribution-complete
