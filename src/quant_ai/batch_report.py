@@ -1,4 +1,4 @@
-"""Aggregate formal protocol-v2 predictions without mixing legacy artifacts."""
+"""Aggregate frozen-protocol predictions without mixing legacy artifacts."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from typing import Any
 
 from quant_ai.evidence_extractor import CompactEvidenceBundle
 from quant_ai.gemini_batch import audit_decision_support
-from quant_ai.grounded_workflow import TradeDecision
+from quant_ai.grounded_workflow import TradeDecision, market_trend_anchor
 from quant_ai.provenance import write_json_atomic
 from quant_ai.walkforward import score_predictions
 
@@ -23,6 +23,60 @@ def _non_overlapping(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
             selected.append(row)
             previous_exit = row["exit_session_index"]
     return selected
+
+
+def _anchor_comparison(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    anchor_rows = [
+        {
+            **row,
+            "predicted_action": row["anchor_action"],
+            "confidence": 1.0,
+            "action_probabilities": None,
+        }
+        for row in rows
+    ]
+    anchor_scored = score_predictions(anchor_rows) if anchor_rows else None
+    classification_keys = (
+        "count",
+        "class_support",
+        "confusion_matrix",
+        "accuracy",
+        "balanced_accuracy",
+    )
+    anchor_classification = (
+        {key: anchor_scored[key] for key in classification_keys} if anchor_scored else None
+    )
+    disagreements = [
+        {
+            "decision_date": row["decision_date"],
+            "llm_action": row["predicted_action"],
+            "anchor_action": row["anchor_action"],
+            "realized_label_7d": row["realized_label_7d"],
+            "llm_correct": row["predicted_action"] == row["realized_label_7d"],
+            "anchor_correct": row["anchor_action"] == row["realized_label_7d"],
+        }
+        for row in rows
+        if row["predicted_action"] != row["anchor_action"]
+    ]
+    return {
+        "action_agreement_rate": (
+            round(
+                sum(row["predicted_action"] == row["anchor_action"] for row in rows)
+                / len(rows),
+                8,
+            )
+            if rows
+            else None
+        ),
+        "anchor_classification": anchor_classification,
+        "disagreements": disagreements,
+        "llm_correct_anchor_wrong": sum(
+            item["llm_correct"] and not item["anchor_correct"] for item in disagreements
+        ),
+        "anchor_correct_llm_wrong": sum(
+            item["anchor_correct"] and not item["llm_correct"] for item in disagreements
+        ),
+    }
 
 
 def build_protocol_report(
@@ -65,6 +119,7 @@ def build_protocol_report(
             excluded.append({"decision_date": decision_date, "reason": "workflow_not_succeeded"})
             continue
         decision = TradeDecision.model_validate(workflow["decision"])
+        anchor = market_trend_anchor(compact)
         audit = audit_decision_support(decision, compact)
         if not audit["valid_for_aggregation"]:
             excluded.append({"decision_date": decision_date, "reason": "decision_audit_failed"})
@@ -79,6 +134,8 @@ def build_protocol_report(
             "execution_session_index": sample["execution_session_index"],
             "exit_session_index": sample["exit_session_index"],
             "predicted_action": decision.action.value,
+            "anchor_action": anchor.action.value,
+            "anchor_score": anchor.score,
             "confidence": decision.confidence,
             "action_probabilities": (
                 decision.action_probabilities.model_dump(mode="json")
@@ -125,6 +182,7 @@ def build_protocol_report(
             "estimated_cost_usd": round(total_cost, 6),
         },
         "classification_all_formal_dates": classification,
+        "deterministic_anchor_comparison": _anchor_comparison(ordered),
         "trading_non_overlapping_dates": {
             "dates": [row["decision_date"] for row in non_overlapping],
             "metrics": trading,
@@ -140,7 +198,7 @@ def build_protocol_report(
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Aggregate protocol-v2 Gemini predictions")
+    parser = argparse.ArgumentParser(description="Aggregate frozen-protocol Gemini predictions")
     parser.add_argument("--study", type=Path, required=True)
     parser.add_argument("--replay-manifest", type=Path, required=True)
     parser.add_argument("--artifact-root", type=Path, required=True)

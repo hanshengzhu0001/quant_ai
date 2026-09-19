@@ -36,7 +36,8 @@ them. Pending dates are recorded but not sent to Gemini automatically.
 and builds/audits their evidence without an LLM. The paid workflow now refuses
 to run unless deterministic coverage and staleness checks pass. Annual Apple
 fundamental fact IDs are period-aware rather than hard-coded to FY2024. Folds 1
-and 2 are complete; the active default is the untouched fold 3.
+1–3 are complete. Fold 3 is now a frozen failure result, not tuning data for
+another paid rerun.
 
 Protocol v3 is an explicitly labeled research extension, not a claim of exact
 TradingAgents reproduction. It adds an auditable deterministic trend prior,
@@ -67,7 +68,11 @@ excluded rather than rerun.
 `notebooks/13_protocol_v4_fold3.ipynb` runs all six preregistered dates in the
 untouched third fold under the unchanged v4 protocol. It uses 72-request/$6
 whole-batch hard limits and produces a fold-local classification/calibration
-report plus non-overlapping trading metrics.
+report plus non-overlapping trading metrics. The completed fold scored 0/6;
+the Gemini decision agreed with the free deterministic anchor on all six
+dates, so additional paid folds are paused pending an offline incremental-value
+audit. The final report cell now emits that anchor comparison without making
+Gemini requests.
 
 The active notebook path is therefore `01 → 02 → 05 → 06 → 09 → 10 → 11 → 12 → 13`. Completed
 one-off prediction/evaluation and protocol-v2 notebooks are retained under

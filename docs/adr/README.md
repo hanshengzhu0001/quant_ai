@@ -24,7 +24,7 @@ ADR 记录已经接受的研究与工程决定。它们解释“为什么这样�
 | [0009](0009-controlled-paid-walkforward.md) | 单日期付费 replay、恢复、费用与 legacy 规则 | Accepted | runner 已实现 |
 | [0010](0010-action-exposure-and-decision-audit.md) | 动作/暴露一致性与 decision support audit | Accepted | protocol v2 已实现 |
 | [0011](0011-protocol-v3-calibrated-decision.md) | 概率决策、趋势锚与证据新鲜度 | Accepted | 首个 prospective prediction 完成；归因不完整 |
-| [0012](0012-protocol-v4-complete-attribution.md) | 六模态完整归因 contract | Accepted | 首日失败；协议冻结扩展中 |
+| [0012](0012-protocol-v4-complete-attribution.md) | 六模态完整归因 contract | Accepted | fold 3 完成；付费扩展暂停 |
 
 ## Innovation map
 

@@ -402,8 +402,14 @@ GRPO 每个 prompt 需要多条 rollout，显存之外还受生成时间限制�
 - [x] 用 notebook 11 运行 2024-12-20：六模态 audit 通过，但高置信度 BUY 实际 SELL，净收益 -0.66%。
 - [x] 冻结 protocol v4 并完成 fold 2：5 个正式样本准确率 0.60；非重叠成本后收益 +1.26%，但标签全为 SELL。
 - [x] Fold 3 免费 preflight 完成：6/6 eligible，冻结 anchor 覆盖 SELL/BUY/HOLD 多种状态。
-- [ ] 用 notebook 13 在 72 requests / $6 硬上限内运行全部六个预注册 fold-3 日期。
-- [ ] 与简单基线比较并生成置信区间。
+- [x] 用 notebook 13 完成全部六个预注册 fold-3 日期：实际 66 requests / $2.20；三分类
+  accuracy/balanced accuracy 均为 0，非重叠成本后收益 -1.14%。
+- [x] 确认 fold 3 的 Gemini 最终动作与 frozen deterministic anchor 为 6/6 一致，未展示
+  相对免费锚的方向增量价值；在完成离线增量价值/消融审计前停止新的付费 folds。
+- [ ] 免费重跑 notebook 13 的最终 report cell，固化 anchor agreement、双方 accuracy 和
+  disagreement 明细；随后跨 fold 2–3 汇总，但不据此回调 v4 参数。
+- [ ] 在新的预注册 holdout 上比较 anchor-only、LLM-with-anchor 和独立 LLM ablation，并生成
+  适合小样本的不确定性区间。
 
 **Gate:** 会计恒等式、现金/仓位和费用测试通过；零成本与有成本结果均报告。
 
