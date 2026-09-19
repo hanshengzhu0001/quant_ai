@@ -26,6 +26,11 @@ abstention 被遗漏；旧 audit 没有捕获该 schema 语义缺陷。
 资产收益 -4.29%，0.15 暴露的成本后收益 -0.66%，multiclass Brier 1.635。该失败不用于
 修改已冻结的锚、阈值或 prompt；notebook 12 将以相同 v4 协议完成剩余四个日期。
 
+Fold 2 现已完成。五个 v4 正式样本的真实标签全部为 SELL；预测为 BUY、HOLD、SELL、SELL、
+SELL，accuracy/SELL recall 为 0.60。两个非重叠窗口成本后累计收益 +1.26%，最大回撤 -0.66%。
+该窗口支持“v4 在趋势确认后能跟随下跌且 sizing 限制早期错误”的诊断，但不能支持三分类
+balanced-accuracy 或跨 regime 泛化结论。协议继续冻结，下一阶段只对未见 fold 3 做免费 preflight。
+
 ## Consequences
 
 v3 的正确方向预测可作为真实 prospective 诊断结果报告，但不进入严格 attribution-complete

@@ -35,15 +35,15 @@ them. Pending dates are recorded but not sent to Gemini automatically.
 `notebooks/06_replay_evidence.ipynb` takes at most six dates from one test fold
 and builds/audits their evidence without an LLM. The paid workflow now refuses
 to run unless deterministic coverage and staleness checks pass. Annual Apple
-fundamental fact IDs are period-aware rather than hard-coded to FY2024. Fold 1
-is frozen as development data; the active default is the unseen fold 2.
+fundamental fact IDs are period-aware rather than hard-coded to FY2024. Folds 1
+and 2 are complete; the active default is the untouched fold 3.
 
 Protocol v3 is an explicitly labeled research extension, not a claim of exact
 TradingAgents reproduction. It adds an auditable deterministic trend prior,
 three-class probabilities, evidence-age context, and normalized modality
 contributions while preserving protocol-v2 artifacts and defaults.
-`notebooks/09_protocol_v3_offline_preflight.ipynb` displays those deterministic
-inputs for every eligible fold-2 replay date and makes no Gemini requests. It
+`notebooks/09_protocol_offline_preflight.ipynb` displays those deterministic
+inputs for every eligible active-fold replay date and makes no Gemini requests. It
 does not display realized labels, preserving the prospective evaluation gate.
 
 `notebooks/10_protocol_v3_single_date.ipynb` preregisters `2024-12-13`, the
