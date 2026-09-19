@@ -31,6 +31,9 @@ SELL，accuracy/SELL recall 为 0.60。两个非重叠窗口成本后累计收�
 该窗口支持“v4 在趋势确认后能跟随下跌且 sizing 限制早期错误”的诊断，但不能支持三分类
 balanced-accuracy 或跨 regime 泛化结论。协议继续冻结，下一阶段只对未见 fold 3 做免费 preflight。
 
+Fold 3 的六个日期均通过免费 evidence gate；冻结 anchor 依次为 SELL、BUY、HOLD、BUY、BUY、
+BUY。日期和方法均在 outcome 揭示前固定。Notebook 13 将整折运行，预算上限为 72 requests / $6。
+
 ## Consequences
 
 v3 的正确方向预测可作为真实 prospective 诊断结果报告，但不进入严格 attribution-complete

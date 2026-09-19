@@ -401,7 +401,8 @@ GRPO 每个 prompt 需要多条 rollout，显存之外还受生成时间限制�
 - [x] 用缓存免费重审 v3，确认 `MISSING_MODALITY_CONTRIBUTION` 且零增量费用。
 - [x] 用 notebook 11 运行 2024-12-20：六模态 audit 通过，但高置信度 BUY 实际 SELL，净收益 -0.66%。
 - [x] 冻结 protocol v4 并完成 fold 2：5 个正式样本准确率 0.60；非重叠成本后收益 +1.26%，但标签全为 SELL。
-- [ ] 不调参，使用 notebooks 06/09 对未见 fold 3 做免费 evidence replay 与 blind anchor preflight。
+- [x] Fold 3 免费 preflight 完成：6/6 eligible，冻结 anchor 覆盖 SELL/BUY/HOLD 多种状态。
+- [ ] 用 notebook 13 在 72 requests / $6 硬上限内运行全部六个预注册 fold-3 日期。
 - [ ] 与简单基线比较并生成置信区间。
 
 **Gate:** 会计恒等式、现金/仓位和费用测试通过；零成本与有成本结果均报告。

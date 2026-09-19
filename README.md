@@ -64,7 +64,12 @@ adds multiclass Brier/log-loss and separates classification dates from
 non-overlapping trading windows; the known-outcome v3 date is explicitly
 excluded rather than rerun.
 
-The active notebook path is therefore `01 → 02 → 05 → 06 → 09 → 10 → 11 → 12`. Completed
+`notebooks/13_protocol_v4_fold3.ipynb` runs all six preregistered dates in the
+untouched third fold under the unchanged v4 protocol. It uses 72-request/$6
+whole-batch hard limits and produces a fold-local classification/calibration
+report plus non-overlapping trading metrics.
+
+The active notebook path is therefore `01 → 02 → 05 → 06 → 09 → 10 → 11 → 12 → 13`. Completed
 one-off prediction/evaluation and protocol-v2 notebooks are retained under
 `notebooks/archive/` for audit and ablation work; they are not part of the
 current execution path. Their cell outputs are intentionally cleared because
