@@ -14,6 +14,7 @@ def fact(fact_id, modality, as_of="2025-01-10"):
 
 def bundle(facts):
     return CompactEvidenceBundle(
+        filing_discovery_complete=True,
         ticker="AAPL",
         decision_time="2025-01-10T16:00:00-05:00",
         generated_at="2025-01-10T21:01:00Z",
@@ -42,10 +43,22 @@ def test_sufficient_evidence_passes_paid_gate() -> None:
     assert report["blockers"] == []
 
 
+def test_latest_quarter_failure_blocks_even_with_sufficient_annual_counts():
+    compact = bundle(sufficient_facts())
+    compact.event_coverage_blockers = ["Latest 10-Q lacks quarterly metrics: iphone_revenue"]
+    assert not audit_evidence_coverage(compact)["eligible_for_paid_prediction"]
+
+
+def test_undiscovered_filings_block_new_extractor_only():
+    compact = bundle(sufficient_facts())
+    compact.filing_discovery_complete = False
+    assert not audit_evidence_coverage(compact)["eligible_for_paid_prediction"]
+    compact.extractor_version = "compact-evidence-v2"
+    assert audit_evidence_coverage(compact)["eligible_for_paid_prediction"]
+
+
 def test_future_and_missing_topics_block_paid_gate() -> None:
-    report = audit_evidence_coverage(
-        bundle([fact("market.future", "market", "2025-01-11")])
-    )
+    report = audit_evidence_coverage(bundle([fact("market.future", "market", "2025-01-11")]))
     assert report["eligible_for_paid_prediction"] is False
     assert any("after decision_time" in blocker for blocker in report["blockers"])
     assert any("Required topic is absent" in blocker for blocker in report["blockers"])

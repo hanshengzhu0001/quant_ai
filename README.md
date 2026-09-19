@@ -35,7 +35,7 @@ them. Pending dates are recorded but not sent to Gemini automatically.
 `notebooks/06_replay_evidence.ipynb` takes at most six dates from one test fold
 and builds/audits their evidence without an LLM. The paid workflow now refuses
 to run unless deterministic coverage and staleness checks pass. Annual Apple
-fundamental fact IDs are period-aware rather than hard-coded to FY2024. Folds 1
+fundamental fact IDs are period-aware rather than hard-coded to FY2024. Folds
 1–3 are complete. Fold 3 is now a frozen failure result, not tuning data for
 another paid rerun.
 
@@ -74,7 +74,21 @@ dates, so additional paid folds are paused pending an offline incremental-value
 audit. The final report cell now emits that anchor comparison without making
 Gemini requests.
 
-The active notebook path is therefore `01 → 02 → 05 → 06 → 09 → 10 → 11 → 12 → 13`. Completed
+**Current next step: `notebooks/14_repair_evidence_and_labels.ipynb` on CPU.**
+Enter GitHub/SEC/FRED credentials, rebuild fold 3 as a data diagnostic, and inspect
+FY2025 quarterly facts and event coverage blockers. No Gemini key is needed.
+The independent final cell builds five-class forward targets for AAPL/MSFT/NVDA/SPY,
+with frozen per-ticker training quantiles, under `artifacts/labels/`. Old protocol
+scores and artifacts remain intact. This is a documented prospective adaptation
+of Trading-R1, not executable P&L; see [ADR-0013](docs/adr/0013-quarterly-evidence-and-forward-labels.md).
+
+For a local price CSV with `ticker,date,close` columns:
+
+```bash
+quant-ai-trading-r1-labels --prices prices.csv --train-end 2024-10-30 --output labels.json
+```
+
+The completed notebook path was `01 → 02 → 05 → 06 → 09 → 10 → 11 → 12 → 13`. Completed
 one-off prediction/evaluation and protocol-v2 notebooks are retained under
 `notebooks/archive/` for audit and ablation work; they are not part of the
 current execution path. Their cell outputs are intentionally cleared because

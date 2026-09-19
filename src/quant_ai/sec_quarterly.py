@@ -1,0 +1,181 @@
+"""Apple quarterly metrics from the original inline XBRL, with exact periods.
+
+Only 70–105-day duration contexts are accepted: six/nine-month YTD figures
+must never be silently presented as a quarter. Unknown dimensions are omitted.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import re
+from datetime import date, datetime
+from html.parser import HTMLParser
+from pathlib import Path
+
+
+class InlineFiling(HTMLParser):
+    def __init__(self, html: str):
+        super().__init__()
+        self.contexts: dict[str, dict] = {}
+        self.facts: list[dict] = []
+        self.context: dict | None = None
+        self.capture: tuple[str, dict, list[str]] | None = None
+        self.feed(html)
+
+    def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        if tag == "xbrli:context":
+            self.context = {"members": []}
+            self.contexts[attrs["id"]] = self.context
+        if tag in {
+            "xbrli:startdate",
+            "xbrli:enddate",
+            "xbrldi:explicitmember",
+            "ix:nonfraction",
+            "ix:nonnumeric",
+        }:
+            self.capture = (tag, attrs, [])
+
+    def handle_data(self, text):
+        if self.capture:
+            self.capture[2].append(text)
+
+    def handle_endtag(self, tag):
+        if self.capture and self.capture[0] == tag:
+            _, attrs, parts = self.capture
+            value = "".join(parts).strip()
+            if tag.startswith("ix:"):
+                self.facts.append({**attrs, "text": value})
+            elif self.context is not None:
+                if tag == "xbrldi:explicitmember":
+                    self.context["members"].append(value.split(":")[-1].lower())
+                else:
+                    self.context[tag.split(":")[-1]] = value
+            self.capture = None
+        if tag == "xbrli:context":
+            self.context = None
+
+
+def quarterly_metrics(payload: bytes) -> tuple[str, list[dict]]:
+    filing = InlineFiling(payload.decode("utf-8"))
+    focus = {f.get("name", "").split(":")[-1]: f["text"] for f in filing.facts}
+    year = focus.get("DocumentFiscalYearFocus", "")
+    quarter = focus.get("DocumentFiscalPeriodFocus", "")
+    end = focus.get("DocumentPeriodEndDate", "")
+    if not re.fullmatch(r"20\d{2}", year) or quarter not in {"Q1", "Q2", "Q3"}:
+        raise ValueError("Quarterly fiscal year/period metadata missing or unsupported")
+    try:
+        period_end = date.fromisoformat(end)
+    except ValueError:
+        period_end = datetime.strptime(re.sub(r"\s+", " ", end), "%B %d, %Y").date()
+    end = period_end.isoformat()
+    values: dict[tuple[str, str], set[float]] = {}
+    members = {
+        "iphonemember": "iphone",
+        "macmember": "mac",
+        "ipadmember": "ipad",
+        "wearableshomeandaccessoriesmember": "wearables",
+        "servicemember": "services",
+        "servicesmember": "services",
+        "greaterchinamember": "greater_china",
+        "greaterchinasegmentmember": "greater_china",
+    }
+    for fact in filing.facts:
+        ctx = filing.contexts.get(fact.get("contextref"), {})
+        if not ctx.get("startdate") or not ctx.get("enddate"):
+            continue
+        start, finish = date.fromisoformat(ctx["startdate"]), date.fromisoformat(ctx["enddate"])
+        if not 70 <= (finish - start).days <= 105:
+            continue
+        age = (period_end - finish).days
+        period = "current" if age == 0 else "prior" if 350 <= age <= 380 else None
+        if period is None:
+            continue
+        dims = ctx["members"]
+        segment = members.get(dims[0]) if len(dims) == 1 else None
+        name = fact.get("name", "").split(":")[-1]
+        metric = None
+        if name == "RevenueFromContractWithCustomerExcludingAssessedTax":
+            metric = f"{segment}_revenue" if segment else "total_revenue" if not dims else None
+        elif name == "GrossProfit":
+            metric = (
+                "services_gross_margin"
+                if segment == "services"
+                else ("gross_profit" if not dims else None)
+            )
+        elif name == "CostOfGoodsAndServicesSold" and segment == "services":
+            metric = "services_cost"
+        elif name in {"NetIncomeLoss", "EarningsPerShareDiluted"} and not dims:
+            metric = "net_income" if name == "NetIncomeLoss" else "eps_diluted"
+        if metric is None or fact.get("unitref", "").lower() not in {"usd", "usdperShare".lower()}:
+            continue
+        try:
+            raw = fact["text"].replace(",", "").replace("−", "-").replace("—", "0")
+            value = float(raw) * 10 ** int(fact.get("scale", 0))
+            if fact.get("sign") == "-":
+                value = -value
+        except ValueError:
+            continue
+        if metric != "eps_diluted":
+            value /= 1_000_000
+        values.setdefault((metric, period), set()).add(value)
+    # Repeated tags are common; conflicting values must not be picked arbitrarily.
+    clean = {key: next(iter(v)) for key, v in values.items() if len(v) == 1}
+    for period in ("current", "prior"):
+        revenue = clean.get(("services_revenue", period))
+        cost = clean.get(("services_cost", period))
+        if revenue is not None and cost is not None:
+            clean[("services_gross_margin", period)] = revenue - cost
+        for margin, profit, revenue in (
+            ("services_gross_margin_pct", "services_gross_margin", "services_revenue"),
+            ("gross_margin_pct", "gross_profit", "total_revenue"),
+        ):
+            if (profit, period) in clean and clean.get((revenue, period), 0) > 0:
+                clean[(margin, period)] = clean[(profit, period)] / clean[(revenue, period)] * 100
+    results = []
+    for metric, period in sorted(clean):
+        if period != "current":
+            continue
+        if metric == "services_cost":
+            continue
+        value = clean[(metric, period)]
+        prior = clean.get((metric, "prior"))
+        unit = (
+            "percent"
+            if metric.endswith("_pct")
+            else ("USD/share" if metric == "eps_diluted" else "USD million")
+        )
+        results.append(
+            {"metric": metric, "value": value, "prior": prior, "unit": unit, "period_end": end}
+        )
+    return f"fy{year}.{quarter.lower()}", results
+
+
+def extract_quarterly_facts(record):
+    from quant_ai.evidence_extractor import CompactFact
+
+    payload = Path(record.raw_path).read_bytes()
+    if hashlib.sha256(payload).hexdigest() != record.payload_sha256:
+        raise ValueError("Raw quarterly filing hash mismatch")
+    period, metrics = quarterly_metrics(payload)
+    facts = []
+    for item in metrics:
+        comparison = ""
+        if item["prior"] is not None:
+            comparison = f" versus {item['prior']:,.2f} in the prior-year quarter"
+        facts.append(
+            CompactFact(
+                fact_id=f"fundamentals.{item['metric']}.{period}",
+                modality="fundamentals",
+                statement=(
+                    f"{period.upper()} (quarter ended {item['period_end']}) "
+                    f"{item['metric'].replace('_', ' ')}: {item['value']:,.2f} "
+                    f"{item['unit']}{comparison}."
+                ),
+                as_of=record.available_at.date(),
+                source_evidence_ids=[record.evidence_id],
+                value=item["value"],
+                unit=item["unit"],
+            )
+        )
+    return facts

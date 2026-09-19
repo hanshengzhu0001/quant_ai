@@ -58,6 +58,7 @@ def test_preflight_records_period_and_sources(tmp_path) -> None:
         )
     )
     bundle = CompactEvidenceBundle(
+        filing_discovery_complete=True,
         ticker="AAPL",
         decision_time="2024-11-07T16:00:00-05:00",
         generated_at="2026-09-16T00:00:00Z",

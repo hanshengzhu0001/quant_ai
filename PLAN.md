@@ -410,6 +410,14 @@ GRPO 每个 prompt 需要多条 rollout，显存之外还受生成时间限制�
   disagreement 明细；随后跨 fold 2–3 汇总，但不据此回调 v4 参数。
 - [ ] 在新的预注册 holdout 上比较 anchor-only、LLM-with-anchor 和独立 LLM ablation，并生成
   适合小样本的不确定性区间。
+- [x] 修复 compact 丢弃 10-Q：inline XBRL 季度/分部提取、SEC 历史 shard discovery、
+  earnings 8-K exhibits 和事件覆盖 gate；版本 compact-evidence-v3。
+- [x] 实现独立五分类 forward label generator：3/7/15 日、历史波动率、每 ticker
+  train-only quantiles、15-session maturity purge；这是 Trading-R1 前向改编版。
+- [x] Notebook 14 串联 CPU 数据诊断和多 ticker 标签构建，零 Gemini 调用。
+- [ ] 在 Colab 运行 notebook 14，确认 2025 年 2 月使用 FY2025 Q1，核查 blocked 日期。
+- [ ] 补 earnings exhibit 数值/management guidance/consensus surprise 的历史源与提取，
+  然后再决定新 holdout 消融；未具备数据时保持显式缺失或 blocked。
 
 **Gate:** 会计恒等式、现金/仓位和费用测试通过；零成本与有成本结果均报告。
 

@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from quant_ai.evidence_builder import EvidenceBundle, EvidenceRecord
 from quant_ai.provenance import write_json_atomic
 
-EXTRACTOR_VERSION = "compact-evidence-v2"
+EXTRACTOR_VERSION = "compact-evidence-v3"
 NUMBER = r"([\d,]+(?:\.\d+)?)"
 MACRO_UNITS = {
     "CPIAUCSL": "index",
@@ -55,6 +55,8 @@ class CompactEvidenceBundle(BaseModel):
     source_bundle_sha256: str
     facts: list[CompactFact]
     warnings: list[str] = Field(default_factory=list)
+    event_coverage_blockers: list[str] = Field(default_factory=list)
+    filing_discovery_complete: bool = False
 
     @model_validator(mode="after")
     def unique_fact_ids(self):
@@ -397,6 +399,51 @@ def compact_evidence(bundle: EvidenceBundle, source_sha256: str) -> CompactEvide
     else:
         warnings.append("No annual SEC filing was available for deterministic extraction.")
     facts.extend(extract_macro_facts(bundle.records))
+    event_blockers: list[str] = []
+    quarterlies = [record for record in fundamentals if ".10-q." in record.evidence_id]
+    if quarterlies:
+        from quant_ai.sec_quarterly import extract_quarterly_facts
+
+        quarterly = max(quarterlies, key=lambda record: record.available_at)
+        try:
+            quarter_facts = extract_quarterly_facts(quarterly)
+        except (OSError, ValueError) as exc:
+            quarter_facts = []
+            warnings.append(f"Quarterly extraction failed: {quarterly.evidence_id}: {exc}")
+        facts.extend(quarter_facts)
+        required = (
+            "iphone_revenue",
+            "services_revenue",
+            "greater_china_revenue",
+            "total_revenue",
+            "eps_diluted",
+            "services_gross_margin_pct",
+        )
+        missing = [
+            metric
+            for metric in required
+            if not any(f.fact_id.startswith(f"fundamentals.{metric}.") for f in quarter_facts)
+        ]
+        # An annual report can supersede a previous Q3; do not demand that old Q3.
+        if missing and (not annuals or quarterly.available_at > latest_annual.available_at):
+            event_blockers.append("Latest 10-Q lacks quarterly metrics: " + ", ".join(missing))
+    earnings = [r for r in fundamentals if ".8-k." in r.evidence_id]
+    if earnings:
+        latest_earnings = max(earnings, key=lambda record: record.available_at)
+        financial_reports = annuals + quarterlies
+        if not financial_reports or latest_earnings.available_at > max(
+            r.available_at for r in financial_reports
+        ):
+            event_blockers.append(
+                "Earnings announcement postdates latest structured financial filing; "
+                "earnings-exhibit numerical extraction is required before paid inference"
+            )
+        if not any(
+            r.source == "SEC EDGAR earnings exhibit"
+            and r.available_at == latest_earnings.available_at
+            for r in bundle.records
+        ):
+            event_blockers.append("Latest earnings 8-K has no captured earnings exhibit")
     document_records = [
         record for record in bundle.records if record.modality in {"news", "regulatory"}
     ]
@@ -414,6 +461,11 @@ def compact_evidence(bundle: EvidenceBundle, source_sha256: str) -> CompactEvide
         warnings.append(
             "No usable text was extracted from documents: " + ", ".join(missing_documents)
         )
+        if any(
+            r.evidence_id in missing_documents and r.source == "SEC EDGAR earnings exhibit"
+            for r in document_records
+        ):
+            event_blockers.append("Captured earnings exhibit has no usable compact summary")
     known_evidence = {record.evidence_id for record in bundle.records}
     unknown_citations = sorted(
         {
@@ -436,6 +488,8 @@ def compact_evidence(bundle: EvidenceBundle, source_sha256: str) -> CompactEvide
         source_bundle_sha256=source_sha256,
         facts=facts,
         warnings=warnings,
+        event_coverage_blockers=event_blockers,
+        filing_discovery_complete=bundle.filing_discovery_complete,
     )
 
 

@@ -24,6 +24,9 @@ def audit_evidence_coverage(bundle: CompactEvidenceBundle) -> dict[str, Any]:
     cutoff = bundle.decision_time.date()
     counts = Counter(fact.modality for fact in bundle.facts)
     blockers: list[str] = []
+    blockers.extend(bundle.event_coverage_blockers)
+    if bundle.extractor_version == "compact-evidence-v3" and not bundle.filing_discovery_complete:
+        blockers.append("SEC filing discovery was not completed; rebuild evidence")
     warnings = list(bundle.warnings)
     future = [fact.fact_id for fact in bundle.facts if fact.as_of > cutoff]
     if future:
@@ -42,9 +45,7 @@ def audit_evidence_coverage(bundle: CompactEvidenceBundle) -> dict[str, Any]:
     market_dates = [fact.as_of for fact in bundle.facts if fact.modality == "market"]
     if market_dates and (cutoff - max(market_dates)).days > 7:
         blockers.append("Latest market fact is more than 7 calendar days old")
-    fundamental_dates = [
-        fact.as_of for fact in bundle.facts if fact.modality == "fundamentals"
-    ]
+    fundamental_dates = [fact.as_of for fact in bundle.facts if fact.modality == "fundamentals"]
     if fundamental_dates and (cutoff - max(fundamental_dates)).days > 550:
         blockers.append("Latest fundamental fact is more than 550 calendar days old")
     macro_dates = [fact.as_of for fact in bundle.facts if fact.modality == "macro"]

@@ -1,0 +1,165 @@
+import hashlib
+from datetime import datetime
+
+from quant_ai.evidence_builder import EvidenceBundle, EvidenceRecord, discover_sec_filings
+from quant_ai.evidence_extractor import compact_evidence
+from quant_ai.sec_quarterly import quarterly_metrics
+
+
+def filing_html():
+    def context(name, start, end, member=""):
+        dimension = f"<xbrldi:explicitMember>{member}</xbrldi:explicitMember>" if member else ""
+        return (
+            f'<xbrli:context id="{name}">{dimension}'
+            f"<xbrli:startDate>{start}</xbrli:startDate>"
+            f"<xbrli:endDate>{end}</xbrli:endDate></xbrli:context>"
+        )
+
+    def value(ctx, concept, amount, scale="6", unit="usd"):
+        return (
+            f'<ix:nonFraction contextRef="{ctx}" name="us-gaap:{concept}" '
+            f'unitRef="{unit}" scale="{scale}">{amount}</ix:nonFraction>'
+        )
+
+    html = "".join(
+        f'<ix:nonNumeric name="dei:{k}">{v}</ix:nonNumeric>'
+        for k, v in {
+            "DocumentFiscalYearFocus": "2025",
+            "DocumentFiscalPeriodFocus": "Q2",
+            "DocumentPeriodEndDate": "March 29, 2025",
+        }.items()
+    )
+    revenue = "RevenueFromContractWithCustomerExcludingAssessedTax"
+    for name, member, amount in [
+        ("phone", "aapl:IPhoneMember", 46000),
+        ("services", "us-gaap:ServiceMember", 26000),
+        ("china", "aapl:GreaterChinaSegmentMember", 16000),
+        ("total", "", 95000),
+    ]:
+        html += context(name, "2024-12-29", "2025-03-29", member)
+        html += value(name, revenue, amount)
+    html += value("services", "CostOfGoodsAndServicesSold", 6500)
+    html += value("total", "EarningsPerShareDiluted", 1.65, "0", "usdPerShare")
+    html += context("ytd", "2024-09-29", "2025-03-29", "aapl:IPhoneMember")
+    html += value("ytd", revenue, 115000)
+    html += context("prior", "2023-12-31", "2024-03-30", "aapl:IPhoneMember")
+    html += value("prior", revenue, 45000)
+    return html.encode()
+
+
+def test_quarter_not_ytd_and_computed_service_margin():
+    period, metrics = quarterly_metrics(filing_html())
+    assert period == "fy2025.q2"
+    metrics = {item["metric"]: item for item in metrics}
+    assert metrics["iphone_revenue"]["value"] == 46000
+    assert metrics["iphone_revenue"]["prior"] == 45000
+    assert metrics["services_gross_margin_pct"]["value"] == 75
+    assert metrics["greater_china_revenue"]["value"] == 16000
+    assert metrics["eps_diluted"]["value"] == 1.65
+
+
+def test_compaction_uses_quarter_and_blocks_missing_raw(tmp_path):
+    payload = filing_html()
+    raw = tmp_path / "filing.htm"
+    raw.write_bytes(payload)
+    record = EvidenceRecord(
+        evidence_id="sec.AAPL.10-q.test",
+        entity_id="AAPL",
+        modality="fundamentals",
+        fact="Quarterly filing",
+        published_at="2025-05-02T10:00:00Z",
+        available_at="2025-05-02T10:00:00Z",
+        fetched_at="2026-09-19T00:00:00Z",
+        source="SEC EDGAR",
+        source_url="https://www.sec.gov/test",
+        vendor_record_id="test",
+        payload_sha256=hashlib.sha256(payload).hexdigest(),
+        raw_path=str(raw),
+    )
+    bundle = EvidenceBundle(
+        ticker="AAPL",
+        decision_time="2025-05-08T16:00:00-04:00",
+        generated_at="2026-09-19T00:00:00Z",
+        records=[record],
+        filing_discovery_complete=True,
+    )
+    compact = compact_evidence(bundle, "hash")
+    assert not compact.event_coverage_blockers
+    assert any(f.fact_id == "fundamentals.iphone_revenue.fy2025.q2" for f in compact.facts)
+    raw.write_bytes(b"changed")
+    assert compact_evidence(bundle, "hash").event_coverage_blockers
+
+
+def test_earnings_without_structured_filing_cannot_pass_on_annual_counts():
+    record = EvidenceRecord(
+        evidence_id="sec.AAPL.8-k.test",
+        entity_id="AAPL",
+        modality="fundamentals",
+        fact="Item 2.02 earnings release",
+        published_at="2025-01-30T21:30:00Z",
+        available_at="2025-01-30T21:30:00Z",
+        fetched_at="2026-09-19T00:00:00Z",
+        source="SEC EDGAR",
+        source_url="https://www.sec.gov/test",
+        vendor_record_id="test",
+        payload_sha256="hash",
+        raw_path="/not-used",
+    )
+    bundle = EvidenceBundle(
+        ticker="AAPL",
+        decision_time="2025-01-30T22:00:00Z",
+        generated_at="2026-09-19T00:00:00Z",
+        records=[record],
+        filing_discovery_complete=True,
+    )
+    blockers = compact_evidence(bundle, "hash").event_coverage_blockers
+    assert any("postdates" in b for b in blockers)
+    assert any("no captured earnings exhibit" in b for b in blockers)
+
+
+def test_discovery_merges_shards_and_respects_intraday_acceptance():
+    def table(accessions, times, forms, items):
+        return {
+            "accessionNumber": accessions,
+            "acceptanceDateTime": times,
+            "form": forms,
+            "items": items,
+            "filingDate": ["2025-01-30"] * len(forms),
+            "primaryDocument": ["filing.htm"] * len(forms),
+        }
+
+    import json
+
+    class Cache:
+        def fetch(self, url, **kwargs):
+            return json.dumps(
+                table(
+                    ["old-quarter", "earnings", "unrelated"],
+                    ["2024-08-01T22:00:00Z", "2025-01-30T21:30:00Z", "2025-01-30T20:00:00Z"],
+                    ["10-Q", "8-K", "8-K"],
+                    ["", "2.02,9.01", "5.02"],
+                )
+            ).encode(), {}
+
+    submissions = {
+        "filings": {
+            "recent": table(["new-quarter"], ["2025-01-31T11:01:27Z"], ["10-Q"], [""]),
+            "files": [{"name": "history.json", "filingFrom": "2024-01-01"}],
+        }
+    }
+    before = discover_sec_filings(
+        submissions,
+        Cache(),
+        {},
+        datetime.fromisoformat("2025-01-30T21:00:00+00:00"),
+        {"10-Q", "8-K"},
+    )
+    after = discover_sec_filings(
+        submissions,
+        Cache(),
+        {},
+        datetime.fromisoformat("2025-02-06T21:00:00+00:00"),
+        {"10-Q", "8-K"},
+    )
+    assert {f["accessionNumber"] for f in before} == {"old-quarter"}
+    assert {f["accessionNumber"] for f in after} == {"new-quarter", "earnings"}

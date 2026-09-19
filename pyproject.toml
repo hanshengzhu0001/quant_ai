@@ -9,6 +9,7 @@ description = "Leakage-aware TradingAgents reproduction and research harness"
 requires-python = ">=3.10"
 dependencies = [
   "pandas>=2.2",
+  "numpy>=1.26",
   "google-genai>=1.0",
   "pydantic>=2.10",
   "python-dotenv>=1.0",
@@ -37,6 +38,7 @@ quant-ai-audit-evidence = "quant_ai.evidence_quality:main"
 quant-ai-replay-evidence = "quant_ai.evidence_replay:main"
 quant-ai-gemini-batch = "quant_ai.gemini_batch:main"
 quant-ai-batch-report = "quant_ai.batch_report:main"
+quant-ai-trading-r1-labels = "quant_ai.trading_r1_labels:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

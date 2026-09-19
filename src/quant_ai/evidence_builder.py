@@ -90,6 +90,7 @@ class EvidenceBundle(BaseModel):
     generated_at: datetime
     records: list[EvidenceRecord]
     rejected: list[dict[str, str]] = Field(default_factory=list)
+    filing_discovery_complete: bool = False
 
     @model_validator(mode="after")
     def enforce_cutoff_and_unique_ids(self):
@@ -132,6 +133,7 @@ class BuildConfig(BaseModel):
     sec_forms: list[str] = Field(default_factory=lambda: ["10-K", "10-Q"])
     fred_series: list[str] = Field(default_factory=list)
     documents: list[DocumentConfig] = Field(default_factory=list)
+    discover_earnings: bool = True
 
     @field_validator("cik")
     @classmethod
@@ -250,13 +252,44 @@ def select_sec_filings(
         for values in zip(*(recent.get(k, []) for k in keys), strict=True)
     ]
     selected: dict[str, dict[str, str]] = {}
-    for row in rows:
+    for row in sorted(rows, key=lambda item: item["acceptanceDateTime"], reverse=True):
         if row["form"] not in forms or not row["acceptanceDateTime"]:
             continue
         available = _parse_sec_acceptance(row["acceptanceDateTime"])
         if available <= cutoff and row["form"] not in selected:
             selected[row["form"]] = row
     return list(selected.values())
+
+
+def discover_sec_filings(
+    submissions: dict[str, Any],
+    cache: RawCache,
+    headers: dict[str, str],
+    cutoff: datetime,
+    forms: set[str],
+) -> list[dict[str, str]]:
+    """Merge recent and historical submission shards before selecting each form.
+
+    Item 2.02 8-Ks are earnings announcements; other 8-Ks cannot substitute for them.
+    Shards are read in full because a historical cutoff may predate the recent window.
+    """
+    tables = [(submissions.get("filings") or {}).get("recent") or {}]
+    for shard in (submissions.get("filings") or {}).get("files", []):
+        if shard.get("filingFrom", "0001-01-01") > cutoff.date().isoformat():
+            continue
+        payload, _ = cache.fetch(
+            "https://data.sec.gov/submissions/" + shard["name"], headers=headers
+        )
+        tables.append(json.loads(payload))
+    keys = ("accessionNumber", "filingDate", "acceptanceDateTime", "form", "primaryDocument")
+    merged = {key: [] for key in keys}
+    for table in tables:
+        for i, form in enumerate(table.get("form", [])):
+            if form == "8-K" and "2.02" not in table.get("items", [""] * len(table["form"]))[i]:
+                continue
+            for key in keys:
+                merged[key].append(table[key][i])
+    return select_sec_filings({"filings": {"recent": merged}}, cutoff, forms)
 
 
 def parse_fred_observations(
@@ -302,7 +335,7 @@ def build_evidence(
     fred_api_key: str | None,
 ) -> Path:
     generated_at = datetime.now(timezone.utc)
-    run_id = generated_at.strftime("%Y%m%dT%H%M%SZ")
+    run_id = generated_at.strftime("%Y%m%dT%H%M%S%fZ")
     output = (
         storage
         / "artifacts"
@@ -315,9 +348,13 @@ def build_evidence(
 
     sec_headers = {"User-Agent": sec_user_agent}
     submissions_url = SEC_SUBMISSIONS.format(cik=config.cik)
-    payload, metadata = cache.fetch(submissions_url, headers=sec_headers)
+    discovery_cache = RawCache(storage / "data" / "raw" / "sec_discovery" / run_id)
+    payload, metadata = discovery_cache.fetch(submissions_url, headers=sec_headers)
     submissions = json.loads(payload)
-    filings = select_sec_filings(submissions, config.decision_time, set(config.sec_forms))
+    forms = set(config.sec_forms) | ({"8-K"} if config.discover_earnings else set())
+    filings = discover_sec_filings(
+        submissions, discovery_cache, sec_headers, config.decision_time, forms
+    )
     numeric_cik = str(int(config.cik))
     for filing in filings:
         accepted = _parse_sec_acceptance(filing["acceptanceDateTime"])
@@ -327,6 +364,38 @@ def build_evidence(
         )
         document, document_meta = cache.fetch(document_url, headers=sec_headers)
         text = html_to_text(document)
+        if filing["form"] == "8-K":
+            # Read earnings exhibits referenced by the accepted filing, not live newsroom pages.
+            links = re.findall(r"href=[\"\']([^\"\']+)[\"\']", document.decode(), re.I)
+            exhibits = sorted(
+                {
+                    link
+                    for link in links
+                    if re.search(r"(?:ex(?:hibit)?[-_]?99|ex99)", link, re.I)
+                    and link.lower().endswith((".htm", ".html"))
+                }
+            )
+            for link in exhibits:
+                url = urllib.parse.urljoin(document_url, link)
+                if not url.startswith(document_url.rsplit("/", 1)[0] + "/"):
+                    continue
+                exhibit, exhibit_meta = cache.fetch(url, headers=sec_headers)
+                records.append(
+                    EvidenceRecord(
+                        evidence_id=f"sec.{config.ticker}.earnings.{accession}.{Path(link).name}",
+                        entity_id=config.ticker,
+                        modality="news",
+                        fact=html_to_text(exhibit),
+                        published_at=accepted,
+                        available_at=accepted,
+                        fetched_at=datetime.fromisoformat(exhibit_meta["fetched_at"]),
+                        source="SEC EDGAR earnings exhibit",
+                        source_url=url,
+                        vendor_record_id=f"earnings.{accession}.{Path(link).name}",
+                        payload_sha256=exhibit_meta["payload_sha256"],
+                        raw_path=exhibit_meta["raw_path"],
+                    )
+                )
         evidence_id = f"sec.{config.ticker}.{filing['form'].lower()}.{filing['accessionNumber']}"
         records.append(
             EvidenceRecord(
@@ -420,6 +489,7 @@ def build_evidence(
         generated_at=generated_at,
         records=records,
         rejected=rejected,
+        filing_discovery_complete=True,
     )
     write_json_atomic(output / "evidence.json", bundle.model_dump(mode="json"))
     return output

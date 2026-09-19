@@ -9,7 +9,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from quant_ai.evidence_builder import BuildConfig, build_evidence, load_build_config
-from quant_ai.evidence_extractor import extract_file
+from quant_ai.evidence_extractor import EXTRACTOR_VERSION, extract_file
 from quant_ai.evidence_quality import audit_file
 from quant_ai.market_evidence import augment_market_file
 from quant_ai.provenance import write_json_atomic
@@ -44,7 +44,7 @@ def _latest_compact(storage: Path, ticker: str, decision_date: date) -> Path | N
             payload = json.loads(candidate.read_text())
         except (OSError, json.JSONDecodeError):
             continue
-        if payload.get("extractor_version") == "compact-evidence-v2":
+        if payload.get("extractor_version") == EXTRACTOR_VERSION:
             return candidate
     return None
 
