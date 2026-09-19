@@ -26,20 +26,6 @@ Apple annual metrics, compact macro trends, document excerpts, and citations to
 the raw evidence IDs. Grounded prediction is the next milestone. Local-model
 SFT/GRPO is also pending.
 
-`notebooks/03_grounded_prediction.ipynb` runs the paid decision stage. It keeps
-the TradingAgents specialist analysts, Bull/Bear debate, research manager,
-trader, three risk perspectives, and portfolio manager, while requiring every
-claim to cite a compact fact ID. Its baseline action space is BUY/HOLD/SELL,
-matching TradingAgents; five-class labels remain a separate later experiment.
-
-`notebooks/04_evaluate_prediction.ipynb` evaluates the latest successful
-decision without another Gemini call or a GPU. It executes at the next trading
-session's open, scores a fixed seven-session outcome against a pre-decision
-volatility/cost-aware neutral band, and reports 3/7/15-session return, SPY alpha,
-maximum adverse excursion, and maximum favorable excursion. A single result is
-only a pipeline check; confidence calibration requires the later walk-forward
-sample.
-
 `notebooks/05_walkforward_study.ipynb` builds the free evaluation substrate:
 weekly decision dates, next-open/7-session labels, 15-session purge/embargo,
 four deterministic baselines, and aggregate classification/calibration/trading
@@ -51,24 +37,18 @@ and builds/audits their evidence without an LLM. The paid workflow now refuses
 to run unless deterministic coverage and staleness checks pass. Annual Apple
 fundamental fact IDs are period-aware rather than hard-coded to FY2024.
 
-`notebooks/07_controlled_gemini_batch.ipynb` preflights and runs one eligible
-date at a time. Protocol v2 currently targets `2024-11-14`, enforces coherent
-action/exposure semantics, audits unsupported regulatory severity, caps requests
-and cost, resumes agent checkpoints, and evaluates the fixed seven-session
-decision against same-date deterministic baselines. The original 2024-11-07
-protocol-v1 artifact remains preserved as a failed diagnostic sample.
-
-`notebooks/08_complete_first_fold.ipynb` runs the remaining three eligible
-protocol-v2 dates with both per-date and whole-batch budgets. It then aggregates
-formal classification metrics across all v2 dates while restricting trading
-metrics to chronological non-overlapping 7-session windows.
-
 Protocol v3 is an explicitly labeled research extension, not a claim of exact
 TradingAgents reproduction. It adds an auditable deterministic trend prior,
 three-class probabilities, evidence-age context, and normalized modality
 contributions while preserving protocol-v2 artifacts and defaults.
 `notebooks/09_protocol_v3_offline_preflight.ipynb` displays those deterministic
 inputs for every eligible replay date and makes no Gemini requests.
+
+The active notebook path is therefore `01 → 02 → 05 → 06 → 09`. Completed
+one-off prediction/evaluation and protocol-v2 notebooks are retained under
+`notebooks/archive/` for audit and ablation work; they are not part of the
+current execution path. Their cell outputs are intentionally cleared because
+the canonical results live in versioned Drive artifacts.
 
 When VS Code is connected to a Colab kernel, `/content/...` paths belong to the
 remote VM. Do not click them as local VS Code file links. Inspect persisted
@@ -121,7 +101,7 @@ quant-ai-baseline --ticker AAPL --date 2025-01-10 --config configs/baseline.yaml
 
 ## Colab
 
-打开 `notebooks/00_colab_baseline.ipynb`：
+打开 `notebooks/01_colab_gemini.ipynb`：
 
 1. 在 Colab Secrets 中设置 provider key，例如 `OPENAI_API_KEY`；
 2. 把 `REPO_URL` 改成你推送后的 Git URL；
