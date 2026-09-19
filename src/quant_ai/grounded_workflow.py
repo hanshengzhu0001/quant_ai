@@ -6,6 +6,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 from collections.abc import Callable
 from datetime import datetime, timezone
 from enum import Enum
@@ -19,6 +20,7 @@ from quant_ai.evidence_quality import audit_evidence_coverage
 from quant_ai.provenance import write_json_atomic
 
 WORKFLOW_PROTOCOL_VERSION = 2
+LATEST_EXPERIMENTAL_PROTOCOL_VERSION = 3
 
 
 class Direction(str, Enum):
@@ -50,6 +52,39 @@ class TradeAction(str, Enum):
     SELL = "SELL"
 
 
+class ActionProbabilities(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    buy: float = Field(ge=0, le=1)
+    hold: float = Field(ge=0, le=1)
+    sell: float = Field(ge=0, le=1)
+
+    @model_validator(mode="after")
+    def probabilities_sum_to_one(self):
+        if abs(self.buy + self.hold + self.sell - 1.0) > 1e-6:
+            raise ValueError("BUY/HOLD/SELL probabilities must sum to 1")
+        return self
+
+
+class ModalityContribution(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    modality: str
+    direction: Direction
+    weight: float = Field(ge=0, le=1)
+    rationale: str
+    evidence_fact_ids: list[str] = Field(default_factory=list)
+
+
+class TrendAnchor(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    action: TradeAction
+    score: float = Field(ge=-1, le=1)
+    components: dict[str, float]
+    evidence_fact_ids: list[str]
+
+
 class TradeDecision(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -61,6 +96,8 @@ class TradeDecision(BaseModel):
     claims: list[CitedClaim] = Field(min_length=1)
     invalidation: CitedClaim
     missing_data: list[str] = Field(default_factory=list)
+    action_probabilities: ActionProbabilities | None = None
+    modality_contributions: list[ModalityContribution] | None = None
 
     @model_validator(mode="after")
     def action_matches_position_size(self):
@@ -69,6 +106,98 @@ class TradeDecision(BaseModel):
         if self.action in {TradeAction.BUY, TradeAction.SELL} and self.position_size_fraction <= 0:
             raise ValueError("BUY/SELL require a positive position_size_fraction")
         return self
+
+
+def market_trend_anchor(bundle: CompactEvidenceBundle) -> TrendAnchor:
+    """Create a causal, deterministic trend prior; the LLM may disagree explicitly."""
+    facts = {fact.fact_id: fact for fact in bundle.facts}
+    components: dict[str, float] = {}
+    cited: list[str] = []
+
+    def add(fact_id: str, value: float) -> None:
+        components[fact_id] = max(-1.0, min(1.0, value))
+        cited.append(fact_id)
+
+    for horizon, scale in (("market.return_5d", 2.0), ("market.return_20d", 4.0)):
+        fact = facts.get(horizon)
+        if fact and fact.value is not None:
+            add(horizon, fact.value / scale)
+
+    close_fact = facts.get("market.ohlcv.latest")
+    close_match = re.search(r"close \$([\d.]+)", close_fact.statement) if close_fact else None
+    close = float(close_match.group(1)) if close_match else None
+    if close is not None:
+        for metric in ("close_10_ema", "close_50_sma", "close_200_sma", "vwma"):
+            fact_id = f"market.{metric}.latest"
+            fact = facts.get(fact_id)
+            if fact and fact.value:
+                add(fact_id, 1.0 if close > fact.value else -1.0)
+        cited.append("market.ohlcv.latest")
+
+    macdh = facts.get("market.macdh.latest")
+    if macdh and macdh.value is not None:
+        add(macdh.fact_id, 1.0 if macdh.value > 0 else -1.0 if macdh.value < 0 else 0.0)
+
+    # RSI is contextual: overbought/oversold alone is not a reversal signal.
+    rsi = facts.get("market.rsi.latest")
+    directional = sum(components.values())
+    if rsi and rsi.value is not None and (rsi.value >= 70 or rsi.value <= 30):
+        add(rsi.fact_id, 0.25 if directional > 0 else -0.25 if directional < 0 else 0.0)
+
+    score = sum(components.values()) / len(components) if components else 0.0
+    action = (
+        TradeAction.BUY
+        if score >= 0.2
+        else TradeAction.SELL
+        if score <= -0.2
+        else TradeAction.HOLD
+    )
+    return TrendAnchor(
+        action=action,
+        score=round(score, 6),
+        components=components,
+        evidence_fact_ids=list(dict.fromkeys(cited)),
+    )
+
+
+def evidence_freshness(bundle: CompactEvidenceBundle) -> dict[str, dict[str, float | int]]:
+    """Summarize point-in-time age so slow evidence cannot masquerade as a fresh catalyst."""
+    result: dict[str, dict[str, float | int]] = {}
+    decision_date = bundle.decision_time.date()
+    for modality in {fact.modality for fact in bundle.facts}:
+        ages = [
+            (decision_date - fact.as_of).days
+            for fact in bundle.facts
+            if fact.modality == modality
+        ]
+        result[modality] = {
+            "minimum_age_days": min(ages),
+            "median_age_days": sorted(ages)[len(ages) // 2],
+            "maximum_age_days": max(ages),
+        }
+    return result
+
+
+def validate_protocol_v3(decision: TradeDecision) -> None:
+    if decision.action_probabilities is None or decision.modality_contributions is None:
+        raise ValueError("protocol v3 requires probabilities and modality contributions")
+    probabilities = {
+        TradeAction.BUY: decision.action_probabilities.buy,
+        TradeAction.HOLD: decision.action_probabilities.hold,
+        TradeAction.SELL: decision.action_probabilities.sell,
+    }
+    if decision.action != max(probabilities, key=probabilities.get):
+        raise ValueError("protocol v3 action must be the highest-probability class")
+    if abs(decision.confidence - probabilities[decision.action]) > 1e-6:
+        raise ValueError("protocol v3 confidence must equal selected-action probability")
+    if not decision.modality_contributions:
+        raise ValueError("protocol v3 requires at least one modality contribution")
+    modalities = [item.modality for item in decision.modality_contributions]
+    if len(modalities) != len(set(modalities)):
+        raise ValueError("protocol v3 modality contributions must be unique")
+    total_weight = sum(item.weight for item in decision.modality_contributions)
+    if abs(total_weight - 1.0) > 1e-6:
+        raise ValueError("protocol v3 modality contribution weights must sum to 1")
 
 
 class TradeProposal(BaseModel):
@@ -111,11 +240,18 @@ def validate_citations(output: BaseModel, known_fact_ids: set[str]) -> None:
     invalidation = getattr(output, "invalidation", None)
     if invalidation is not None:
         claims.append(invalidation)
+    contributions = getattr(output, "modality_contributions", None) or []
     unknown = sorted(
         {
             citation
             for claim in claims
             for citation in claim.evidence_fact_ids
+            if citation not in known_fact_ids
+        }
+        | {
+            citation
+            for contribution in contributions
+            for citation in contribution.evidence_fact_ids
             if citation not in known_fact_ids
         }
     )
@@ -144,6 +280,7 @@ def run_tradingagents_style(
     *,
     checkpoint: Callable[[str, BaseModel], None] | None = None,
     existing_stages: dict[str, Any] | None = None,
+    protocol_version: int = 2,
 ) -> tuple[dict[str, BaseModel], TradeDecision]:
     """Run the paper's role sequence while enforcing compact-fact citations."""
     known = {fact.fact_id for fact in bundle.facts}
@@ -239,6 +376,24 @@ def run_tradingagents_style(
             checkpoint(role, risk)
 
     all_modalities = {"market", "fundamentals", "macro", "news", "regulatory"}
+    protocol_guidance = ""
+    if protocol_version >= 3:
+        anchor = market_trend_anchor(bundle)
+        protocol_guidance = (
+            " Protocol v3 requirements: return estimated BUY/HOLD/SELL probabilities that sum "
+            "to 1; action must be their argmax and confidence must equal that probability. Report "
+            "each modality's directional contribution and normalized weight. Missing data "
+            "increases "
+            "uncertainty but is not evidence for HOLD. For this seven-session horizon, distinguish "
+            "trend continuation from mean reversion: RSI above 70 or price above an upper "
+            "Bollinger "
+            "band is not bearish without cited reversal confirmation. Treat slow fundamentals and "
+            "regulation as background unless a fresh dated catalyst connects them to the horizon. "
+            f"Deterministic trend anchor: {anchor.model_dump_json()}. It is a transparent prior, "
+            "not a forced answer; any disagreement must be explained with cited fresh evidence. "
+            "Evidence "
+            f"freshness in days: {json.dumps(evidence_freshness(bundle), separators=(',', ':'))}."
+        )
     final_prompt = (
         "Act as the TradingAgents portfolio manager. Make the final BUY/HOLD/SELL decision. "
         "Use the supplied trader and three risk reports, keep the fixed 7-trading-day horizon, "
@@ -249,11 +404,14 @@ def run_tradingagents_style(
         "allowed. Missing DOJ and sentiment evidence must not be filled from memory. Trader: "
         f"{trader.model_dump_json()} Risk reports: {_reports_payload(risk_reports)} "
         f"Available compact facts: {_facts_for(bundle, all_modalities)}"
+        + protocol_guidance
     )
     decision = restore("portfolio_manager", TradeDecision) or generate(
         "portfolio_manager", final_prompt, TradeDecision
     )
     validate_citations(decision, known)
+    if protocol_version >= 3:
+        validate_protocol_v3(decision)
     if checkpoint:
         checkpoint("portfolio_manager", decision)
     return reports, decision
@@ -351,6 +509,13 @@ def run_file(
             "usage": {"calls": [], "totals": {}},
             "attempts": 0,
         }
+        if protocol_version >= 3:
+            artifact["protocol_inputs"] = {
+                "deterministic_trend_anchor": market_trend_anchor(bundle).model_dump(
+                    mode="json"
+                ),
+                "evidence_freshness_days": evidence_freshness(bundle),
+            }
     artifact["status"] = "running"
     artifact.pop("error", None)
     artifact["attempts"] = int(artifact.get("attempts", 0)) + 1
@@ -420,6 +585,7 @@ def run_file(
             ),
             checkpoint=checkpoint,
             existing_stages=artifact["stages"],
+            protocol_version=protocol_version,
         )
         artifact["status"] = "succeeded"
         artifact["decision"] = decision.model_dump(mode="json")

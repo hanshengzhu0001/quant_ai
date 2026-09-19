@@ -2,13 +2,18 @@ import pytest
 
 from quant_ai.evidence_extractor import CompactEvidenceBundle, CompactFact
 from quant_ai.grounded_workflow import (
+    ActionProbabilities,
     AgentReport,
     CitedClaim,
+    ModalityContribution,
     TradeDecision,
     TradeProposal,
+    evidence_freshness,
     gemini_json_schema,
+    market_trend_anchor,
     run_tradingagents_style,
     validate_citations,
+    validate_protocol_v3,
 )
 
 
@@ -232,3 +237,71 @@ def test_gemini_schema_removes_incompatible_additional_properties() -> None:
 
     walk(schema)
     assert schema["properties"]["claims"]["items"]["$ref"]
+
+
+def test_protocol_v3_probabilities_and_selected_action_are_consistent() -> None:
+    decision = TradeDecision(
+        action="BUY",
+        confidence=0.6,
+        horizon_trading_days=7,
+        position_size_fraction=0.5,
+        thesis="Trend is positive.",
+        claims=[
+            CitedClaim(
+                text="Price rose.",
+                direction="bullish",
+                evidence_fact_ids=["market.close.latest"],
+            )
+        ],
+        invalidation=CitedClaim(
+            text="Trend reverses.",
+            direction="bearish",
+            evidence_fact_ids=["market.close.latest"],
+        ),
+        action_probabilities=ActionProbabilities(buy=0.6, hold=0.3, sell=0.1),
+        modality_contributions=[
+            ModalityContribution(
+                modality="market",
+                direction="bullish",
+                weight=1.0,
+                rationale="Positive trend.",
+                evidence_fact_ids=["market.close.latest"],
+            )
+        ],
+    )
+    validate_protocol_v3(decision)
+    wrong = decision.model_copy(update={"action": "HOLD", "position_size_fraction": 0.0})
+    with pytest.raises(ValueError, match="highest-probability"):
+        validate_protocol_v3(wrong)
+
+
+def test_trend_anchor_treats_overbought_rsi_as_context_not_reversal() -> None:
+    bundle = compact_bundle().model_copy(
+        update={
+            "facts": compact_bundle().facts
+            + [
+                CompactFact(
+                    fact_id="market.return_5d",
+                    modality="market",
+                    statement="Adjusted close rose 4%.",
+                    as_of="2025-01-10",
+                    source_evidence_ids=["raw.return"],
+                    value=4.0,
+                    unit="percent",
+                ),
+                CompactFact(
+                    fact_id="market.rsi.latest",
+                    modality="market",
+                    statement="RSI was 75.",
+                    as_of="2025-01-10",
+                    source_evidence_ids=["raw.rsi"],
+                    value=75.0,
+                    unit="index",
+                ),
+            ]
+        }
+    )
+    anchor = market_trend_anchor(bundle)
+    assert anchor.action.value == "BUY"
+    assert anchor.components["market.rsi.latest"] > 0
+    assert evidence_freshness(bundle)["fundamentals"]["maximum_age_days"] == 70

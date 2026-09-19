@@ -63,6 +63,13 @@ protocol-v2 dates with both per-date and whole-batch budgets. It then aggregates
 formal classification metrics across all v2 dates while restricting trading
 metrics to chronological non-overlapping 7-session windows.
 
+Protocol v3 is an explicitly labeled research extension, not a claim of exact
+TradingAgents reproduction. It adds an auditable deterministic trend prior,
+three-class probabilities, evidence-age context, and normalized modality
+contributions while preserving protocol-v2 artifacts and defaults.
+`notebooks/09_protocol_v3_offline_preflight.ipynb` displays those deterministic
+inputs for every eligible replay date and makes no Gemini requests.
+
 When VS Code is connected to a Colab kernel, `/content/...` paths belong to the
 remote VM. Do not click them as local VS Code file links. Inspect persisted
 results through Google Drive (`MyDrive/quant_ai/artifacts`) or with Python in a
