@@ -11,7 +11,7 @@ from collections.abc import Callable
 from datetime import datetime, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -69,7 +69,9 @@ class ActionProbabilities(BaseModel):
 class ModalityContribution(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    modality: str
+    modality: Literal[
+        "market", "fundamentals", "macro", "news", "regulatory", "sentiment"
+    ]
     direction: Direction
     weight: float = Field(ge=0, le=1)
     rationale: str

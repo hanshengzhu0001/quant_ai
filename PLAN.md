@@ -395,8 +395,9 @@ GRPO 每个 prompt 需要多条 rollout，显存之外还受生成时间限制�
 - [x] 运行并审计 2024-11-07；保留错误预测和 protocol-v1 语义缺陷。
 - [x] 用 protocol v2 验证 2024-11-14：schema、引用 audit、7 日协议和成本记录均通过；预测 HOLD，实际标签 BUY。
 - [x] 用 archived notebook 08 完成剩余三个日期并生成 protocol-v2 首折汇总：4/4 高置信度 HOLD、4/4 实际 BUY，确认系统性趋势漏判。
-- [ ] Protocol v3：先离线验证三分类概率、趋势锚、新鲜度和模态贡献，再进行任何付费推理。
-- [ ] 冻结 v3 趋势锚与 ±0.20 阈值；用未见 fold 2 先做不显示标签的 evidence/anchor preflight，再决定付费样本。
+- [x] Protocol v3：离线验证三分类概率、趋势锚、新鲜度和模态贡献 schema，未在验证前进行付费推理。
+- [x] 冻结 v3 趋势锚与 ±0.20 阈值；完成未见 fold 2 的无标签 evidence/anchor preflight，六个日期均 eligible。
+- [ ] 用 notebook 10 仅运行预注册的首个 fold-2 日期 2024-12-13；审计概率、模态贡献、引用、成本和三分类评分后才扩展。
 - [ ] 与简单基线比较并生成置信区间。
 
 **Gate:** 会计恒等式、现金/仓位和费用测试通过；零成本与有成本结果均报告。

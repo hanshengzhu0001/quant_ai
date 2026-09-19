@@ -250,6 +250,7 @@ def run_controlled_batch(
                     "alpha_7d": evaluation["horizons"]["7"]["alpha"],
                     "target_exposure_fraction": evaluation["target_exposure_fraction"],
                     "net_strategy_return_7d": evaluation["net_strategy_return_7d"],
+                    "probability_metrics": evaluation.get("probability_metrics"),
                 },
                 "baselines": _baseline_comparison(
                     study, key, evaluation["realized_label_7d"]

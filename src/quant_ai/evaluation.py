@@ -80,6 +80,24 @@ def evaluate_frames(
     predicted = decision.action.value
     correct = predicted == realized_label
     confidence_loss = (decision.confidence - (1.0 if correct else 0.0)) ** 2
+    probability_metrics = None
+    if decision.action_probabilities is not None:
+        probabilities = {
+            "BUY": decision.action_probabilities.buy,
+            "HOLD": decision.action_probabilities.hold,
+            "SELL": decision.action_probabilities.sell,
+        }
+        probability_metrics = {
+            "probabilities": probabilities,
+            "multiclass_brier": round(
+                sum(
+                    (probability - (1.0 if label == realized_label else 0.0)) ** 2
+                    for label, probability in probabilities.items()
+                ),
+                8,
+            ),
+            "log_loss": round(-math.log(max(probabilities[realized_label], 1e-15)), 8),
+        }
     signed_exposure = {
         "BUY": decision.position_size_fraction,
         "HOLD": 0.0,
@@ -106,6 +124,7 @@ def evaluate_frames(
         "realized_label_7d": realized_label,
         "action_correct": correct,
         "provisional_binary_confidence_loss": round(confidence_loss, 8),
+        "probability_metrics": probability_metrics,
         "horizons": horizons,
         "notes": [
             "HOLD is evaluated as a neutral directional class, not as an existing-position PnL.",

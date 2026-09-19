@@ -46,7 +46,12 @@ contributions while preserving protocol-v2 artifacts and defaults.
 inputs for every eligible fold-2 replay date and makes no Gemini requests. It
 does not display realized labels, preserving the prospective evaluation gate.
 
-The active notebook path is therefore `01 → 02 → 05 → 06 → 09`. Completed
+`notebooks/10_protocol_v3_single_date.ipynb` preregisters `2024-12-13`, the
+first eligible unseen fold-2 date, and runs at most one protocol-v3 prediction.
+Its paid cell is capped at 12 requests and $1 estimated cost; v3 artifacts do
+not overwrite protocol v2.
+
+The active notebook path is therefore `01 → 02 → 05 → 06 → 09 → 10`. Completed
 one-off prediction/evaluation and protocol-v2 notebooks are retained under
 `notebooks/archive/` for audit and ablation work; they are not part of the
 current execution path. Their cell outputs are intentionally cleared because

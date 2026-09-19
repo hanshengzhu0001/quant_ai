@@ -3,7 +3,7 @@ from datetime import datetime
 import pandas as pd
 
 from quant_ai.evaluation import evaluate_frames
-from quant_ai.grounded_workflow import CitedClaim, TradeDecision
+from quant_ai.grounded_workflow import ActionProbabilities, CitedClaim, TradeDecision
 
 
 def decision(action="HOLD", confidence=0.75):
@@ -66,3 +66,22 @@ def test_directional_move_is_not_labeled_hold() -> None:
     assert result["realized_label_7d"] == "SELL"
     assert result["action_correct"] is False
     assert result["provisional_binary_confidence_loss"] == 0.5625
+
+
+def test_v3_probability_metrics_use_realized_class_probability() -> None:
+    frame = price_frame(future_growth=-0.08)
+    cutoff = frame.iloc[39]["Date"].date().isoformat()
+    predicted = decision(action="BUY", confidence=0.6).model_copy(
+        update={
+            "action_probabilities": ActionProbabilities(buy=0.6, hold=0.3, sell=0.1)
+        }
+    )
+    result = evaluate_frames(
+        predicted,
+        decision_time=datetime.fromisoformat(f"{cutoff}T16:00:00-05:00"),
+        asset_frame=frame,
+        benchmark_frame=price_frame(0.0),
+    )
+    assert result["realized_label_7d"] == "SELL"
+    assert result["probability_metrics"]["multiclass_brier"] == 1.26
+    assert result["probability_metrics"]["log_loss"] == 2.30258509
