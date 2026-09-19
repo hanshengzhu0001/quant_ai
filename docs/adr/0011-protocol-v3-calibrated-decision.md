@@ -47,3 +47,9 @@ risk debate → portfolio manager 拓扑，但以下内容标记为 `original_ex
 - 趋势锚对高 RSI 的处理有单测；
 - v2 artifacts 和旧 notebooks 不因默认版本变化而重新计费；
 - 先输出离线 preflight，再由用户显式启动新的付费 notebook。
+
+## Frozen prospective test
+
+Fold 1 的五个 eligible 日期上，冻结前的离线锚输出为 HOLD、BUY、BUY、BUY、BUY，并与已知标签
+一致；这是开发集诊断，不计为性能。自此冻结锚计算和 ±0.20 action threshold。下一阶段使用 fold 2，
+offline preflight 不展示 realized labels；在看到 fold-2 outcomes 前不得修改锚或阈值。
