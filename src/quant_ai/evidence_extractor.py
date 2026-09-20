@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from quant_ai.evidence_builder import EvidenceBundle, EvidenceRecord
 from quant_ai.provenance import write_json_atomic
 
-EXTRACTOR_VERSION = "compact-evidence-v3"
+EXTRACTOR_VERSION = "compact-evidence-v3.1"
 NUMBER = r"([\d,]+(?:\.\d+)?)"
 MACRO_UNITS = {
     "CPIAUCSL": "index",
@@ -405,11 +405,18 @@ def compact_evidence(bundle: EvidenceBundle, source_sha256: str) -> CompactEvide
         from quant_ai.sec_quarterly import extract_quarterly_facts
 
         quarterly = max(quarterlies, key=lambda record: record.available_at)
-        try:
-            quarter_facts = extract_quarterly_facts(quarterly)
-        except (OSError, ValueError) as exc:
+        quarterly_is_current = not annuals or quarterly.available_at > latest_annual.available_at
+        if not quarterly_is_current:
             quarter_facts = []
-            warnings.append(f"Quarterly extraction failed: {quarterly.evidence_id}: {exc}")
+            warnings.append(
+                f"Skipped {quarterly.evidence_id}: a newer annual filing supersedes it."
+            )
+        else:
+            try:
+                quarter_facts = extract_quarterly_facts(quarterly)
+            except (OSError, ValueError) as exc:
+                quarter_facts = []
+                warnings.append(f"Quarterly extraction failed: {quarterly.evidence_id}: {exc}")
         facts.extend(quarter_facts)
         required = (
             "iphone_revenue",
@@ -424,8 +431,7 @@ def compact_evidence(bundle: EvidenceBundle, source_sha256: str) -> CompactEvide
             for metric in required
             if not any(f.fact_id.startswith(f"fundamentals.{metric}.") for f in quarter_facts)
         ]
-        # An annual report can supersede a previous Q3; do not demand that old Q3.
-        if missing and (not annuals or quarterly.available_at > latest_annual.available_at):
+        if missing and quarterly_is_current:
             event_blockers.append("Latest 10-Q lacks quarterly metrics: " + ", ".join(missing))
     earnings = [r for r in fundamentals if ".8-k." in r.evidence_id]
     if earnings:

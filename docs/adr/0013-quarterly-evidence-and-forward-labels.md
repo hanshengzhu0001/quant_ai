@@ -18,6 +18,10 @@ filing. Fiscal year, quarter, context start/end dates, dimensions, units and sca
 are read from the document. Only 70–105-day durations qualify; six/nine-month YTD
 values cannot substitute for quarterly data. Conflicting values are omitted.
 Services margin is derived from segment revenue minus segment cost when necessary.
+An annual filing supersedes an older fiscal Q3; that older quarter is excluded from
+compact facts so the model does not receive duplicated, stale period context.
+This supersession correction is emitted as `compact-evidence-v3.1`; earlier v3
+artifacts remain immutable diagnostics and are not silently reused.
 
 SEC discovery combines recent submissions and historical shards, sorts by actual
 acceptance timestamps, and excludes post-cutoff filings. It captures the most recent

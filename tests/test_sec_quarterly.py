@@ -90,6 +90,50 @@ def test_compaction_uses_quarter_and_blocks_missing_raw(tmp_path):
     assert compact_evidence(bundle, "hash").event_coverage_blockers
 
 
+def test_newer_annual_supersedes_old_quarter(tmp_path):
+    payload = filing_html()
+    raw = tmp_path / "filing.htm"
+    raw.write_bytes(payload)
+    digest = hashlib.sha256(payload).hexdigest()
+    quarterly = EvidenceRecord(
+        evidence_id="sec.AAPL.10-q.old",
+        entity_id="AAPL",
+        modality="fundamentals",
+        fact="Quarterly filing",
+        published_at="2024-08-01T22:00:00Z",
+        available_at="2024-08-01T22:00:00Z",
+        fetched_at="2026-09-19T00:00:00Z",
+        source="SEC EDGAR",
+        source_url="https://www.sec.gov/quarter",
+        vendor_record_id="old-quarter",
+        payload_sha256=digest,
+        raw_path=str(raw),
+    )
+    annual = quarterly.model_copy(
+        update={
+            "evidence_id": "sec.AAPL.10-k.new",
+            "fact": "Apple Inc. 2024 Form 10-K",
+            "published_at": datetime.fromisoformat("2024-11-01T10:00:00+00:00"),
+            "available_at": datetime.fromisoformat("2024-11-01T10:00:00+00:00"),
+            "source_url": "https://www.sec.gov/annual",
+            "vendor_record_id": "new-annual",
+        }
+    )
+    bundle = EvidenceBundle(
+        ticker="AAPL",
+        decision_time="2025-01-23T16:00:00-05:00",
+        generated_at="2026-09-19T00:00:00Z",
+        records=[quarterly, annual],
+        filing_discovery_complete=True,
+    )
+
+    compact = compact_evidence(bundle, "hash")
+
+    assert not any(".q2" in fact.fact_id for fact in compact.facts)
+    assert any("supersedes" in warning for warning in compact.warnings)
+    assert not compact.event_coverage_blockers
+
+
 def test_earnings_without_structured_filing_cannot_pass_on_annual_counts():
     record = EvidenceRecord(
         evidence_id="sec.AAPL.8-k.test",

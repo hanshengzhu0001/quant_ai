@@ -25,7 +25,9 @@ def audit_evidence_coverage(bundle: CompactEvidenceBundle) -> dict[str, Any]:
     counts = Counter(fact.modality for fact in bundle.facts)
     blockers: list[str] = []
     blockers.extend(bundle.event_coverage_blockers)
-    if bundle.extractor_version == "compact-evidence-v3" and not bundle.filing_discovery_complete:
+    if bundle.extractor_version.startswith("compact-evidence-v3") and not (
+        bundle.filing_discovery_complete
+    ):
         blockers.append("SEC filing discovery was not completed; rebuild evidence")
     warnings = list(bundle.warnings)
     future = [fact.fact_id for fact in bundle.facts if fact.as_of > cutoff]
