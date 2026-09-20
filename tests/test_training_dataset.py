@@ -99,6 +99,11 @@ def test_builds_strict_three_split_dataset_and_hashes(tmp_path):
     assert manifest["accepted"]["by_split"] == {"train": 1, "validation": 1, "test": 1}
     assert manifest["rejected"]["counts"]["validation_crosses_test_boundary"] == 1
     assert manifest["rejected"]["counts"]["label_unavailable_or_unmatured"] == 1
+    assert manifest["mature_label_capacity"]["gate_feasible_with_current_labels"] == {
+        "train": True,
+        "validation": True,
+        "test": True,
+    }
     dataset = (manifest_path.parent / "dataset.jsonl").read_text().splitlines()
     assert len(dataset) == 3
     assert all("target" in json.loads(line) for line in dataset)
@@ -156,18 +161,14 @@ def test_rejects_future_legacy_and_ambiguous_compacts(tmp_path):
     }
     assert report["evidence_expansion_plan"]["dates"] == [
         {
-            "ticker": "MSFT",
-            "decision_date": "2024-09-02",
-            "label_end_date": "2024-09-23",
-            "dataset_split": "train",
-        },
-        {
             "ticker": "AAPL",
             "decision_date": "2024-11-01",
             "label_end_date": "2024-11-22",
             "dataset_split": "validation",
         },
     ]
+    assert report["evidence_expansion_plan"]["unsupported_label_rows_by_ticker"] == {"MSFT": 1}
+    assert report["collection_capability"]["ready_for_queue_execution"] is False
 
 
 def test_label_file_hash_is_part_of_every_sample(tmp_path):

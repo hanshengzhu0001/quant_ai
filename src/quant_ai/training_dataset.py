@@ -53,14 +53,19 @@ def _expansion_plan(
     eligible_missing: list[dict[str, Any]],
     accepted: list[dict[str, Any]],
     *,
+    collectible_tickers: set[str],
     target_train: int,
     target_validation: int,
     target_test: int,
 ) -> dict[str, Any]:
     by_split_ticker: dict[tuple[str, str], list[dict[str, Any]]] = defaultdict(list)
+    unsupported = Counter()
     for row in eligible_missing:
+        if row["ticker"] not in collectible_tickers:
+            unsupported[row["ticker"]] += 1
+            continue
         by_split_ticker[(row["dataset_split"], row["ticker"])].append(row)
-    tickers = sorted({row["ticker"] for row in eligible_missing})
+    tickers = sorted(collectible_tickers)
     targets = {
         "train": target_train,
         "validation": target_validation,
@@ -94,6 +99,8 @@ def _expansion_plan(
         "targets": targets,
         "selected_count": len(selected),
         "shortfalls": shortfalls,
+        "collectible_tickers": tickers,
+        "unsupported_label_rows_by_ticker": dict(unsupported),
         "dates": selected,
         "policy": (
             "Evenly spaced mature label dates, balanced across available tickers. "
@@ -111,6 +118,7 @@ def build_training_dataset(
     target_train: int = 1000,
     target_validation: int = 120,
     target_test: int = 120,
+    collectible_tickers: set[str] | None = None,
 ) -> Path:
     """Join exact-date compacts and mature labels; refuse ambiguous/future inputs."""
     if output_dir.exists():
@@ -120,6 +128,7 @@ def build_training_dataset(
     if labels.get("label_version") != LABEL_VERSION:
         raise ValueError(f"Expected label_version {LABEL_VERSION}")
     train_end = date.fromisoformat(labels["train_end"])
+    collectible_tickers = collectible_tickers or {"AAPL"}
     if validation_end <= train_end:
         raise ValueError("validation_end must be after label train_end")
 
@@ -171,6 +180,13 @@ def build_training_dataset(
     eligible_missing: list[dict[str, Any]] = []
     samples: list[dict[str, Any]] = []
     jsonl_rows: list[dict[str, Any]] = []
+    label_capacity: Counter[str] = Counter()
+    label_capacity_by_ticker: Counter[tuple[str, str]] = Counter()
+    for label_row in labels.get("records", []):
+        capacity_split, capacity_rejection = _split_label(label_row, validation_end)
+        if not capacity_rejection:
+            label_capacity[capacity_split] += 1
+            label_capacity_by_ticker[(capacity_split, str(label_row["ticker"]))] += 1
 
     def reject(reason: str, row: dict[str, Any]) -> None:
         rejection_counts[reason] += 1
@@ -265,6 +281,7 @@ def build_training_dataset(
     plan = _expansion_plan(
         eligible_missing,
         samples,
+        collectible_tickers=collectible_tickers,
         target_train=target_train,
         target_validation=target_validation,
         target_test=target_test,
@@ -288,6 +305,18 @@ def build_training_dataset(
             "label_calibration_end": train_end.isoformat(),
             "validation_end": validation_end.isoformat(),
         },
+        "mature_label_capacity": {
+            "by_split": dict(label_capacity),
+            "by_split_and_ticker": {
+                f"{split}:{ticker}": count
+                for (split, ticker), count in sorted(label_capacity_by_ticker.items())
+            },
+            "gate_feasible_with_current_labels": {
+                "train": label_capacity["train"] >= target_train,
+                "validation": label_capacity["validation"] >= target_validation,
+                "test": label_capacity["test"] >= target_test,
+            },
+        },
         "sources": {
             "labels_path": str(labels_path),
             "labels_sha256": hashlib.sha256(labels_bytes).hexdigest(),
@@ -310,6 +339,11 @@ def build_training_dataset(
             "ambiguous_keys": [list(key) for key in sorted(ambiguous_keys)],
         },
         "evidence_expansion_plan": plan,
+        "collection_capability": {
+            "supported_tickers": sorted(collectible_tickers),
+            "ready_for_queue_execution": not any(plan["shortfalls"].values()),
+            "reason": ("Only tickers with a point-in-time evidence profile may enter the queue."),
+        },
         "limitations": [
             "Labels contain future outcomes and are stored only in target fields.",
             "Evidence is joined only on exact ticker and decision date.",
@@ -343,6 +377,7 @@ def main() -> None:
     parser.add_argument("--target-train", type=int, default=1000)
     parser.add_argument("--target-validation", type=int, default=120)
     parser.add_argument("--target-test", type=int, default=120)
+    parser.add_argument("--collectible-ticker", action="append", default=["AAPL"])
     args = parser.parse_args()
     print(
         build_training_dataset(
@@ -353,6 +388,7 @@ def main() -> None:
             target_train=args.target_train,
             target_validation=args.target_validation,
             target_test=args.target_test,
+            collectible_tickers=set(args.collectible_ticker),
         )
     )
 

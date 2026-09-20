@@ -423,6 +423,12 @@ GRPO 每个 prompt 需要多条 rollout，显存之外还受生成时间限制�
 - [x] Notebook 15 在 CPU 上生成 1,000/120/120 readiness 报告，不调用 Gemini 或启动 SFT。
 - [ ] 运行 notebook 15 并按 manifest 的真实缺口设计可缓存、事件驱动的历史 evidence
   expansion；不得为通过 gate 而降低样本要求。
+- [x] 首次 readiness audit：仅 5 个 AAPL test pairs；1,883 个 label dates 缺 current
+  compact，60 个 validation boundary rows 正确 purge；当前 validation capacity 108 < 120。
+- [x] Collection queue 增加 capability gate：现阶段仅 AAPL 可执行，MSFT/NVDA/SPY 不得
+  误入 Apple-specific evidence pipeline。
+- [ ] 扩展 label 日期范围并重新冻结 validation boundary，使 120 validation 与 120 test
+  在成熟标签层面可达；实现 MSFT/NVDA issuer profiles 和 SPY ETF profile 后再扩 evidence。
 
 **Gate:** 会计恒等式、现金/仓位和费用测试通过；零成本与有成本结果均报告。
 

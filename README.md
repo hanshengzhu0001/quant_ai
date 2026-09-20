@@ -92,7 +92,9 @@ quant-ai-trading-r1-labels --prices prices.csv --train-end 2024-10-30 --output l
 latest labels with exact-date v3.1 evidence, writes an immutable JSONL/manifest,
 and generates a balanced collection queue for the missing 1,000 train, 120
 validation and 120 test pairs. It makes no external data or Gemini calls after
-the repository setup cell. SFT remains disabled until all three gates pass.
+the repository setup cell. The queue currently admits AAPL only; other label
+tickers remain explicitly unsupported until issuer/ETF evidence profiles exist.
+SFT remains disabled until all three gates pass.
 
 The completed notebook path was `01 → 02 → 05 → 06 → 09 → 10 → 11 → 12 → 13`. Completed
 one-off prediction/evaluation and protocol-v2 notebooks are retained under

@@ -29,6 +29,11 @@ ends on 2024-12-31; its forward outcomes must mature by that date. Later mature 
 belong to test. Existing known fold results remain diagnostic and cannot regain
 prospective status through this dataset rebuild.
 
+Queue generation is capability-aware. The current point-in-time evidence profile is
+implemented only for AAPL; MSFT, NVDA and SPY labels are reported as unsupported and
+cannot silently enter an executable collection queue. Their issuer/ETF-specific
+fundamental topics and source policies must be implemented first.
+
 ## Consequences
 
 Notebook 15 runs locally or in Colab on CPU without Gemini. SFT stays blocked while
