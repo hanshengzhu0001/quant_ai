@@ -418,6 +418,11 @@ GRPO 每个 prompt 需要多条 rollout，显存之外还受生成时间限制�
 - [ ] 在 Colab 运行 notebook 14，确认 2025 年 2 月使用 FY2025 Q1，核查 blocked 日期。
 - [ ] 补 earnings exhibit 数值/management guidance/consensus surprise 的历史源与提取，
   然后再决定新 holdout 消融；未具备数据时保持显式缺失或 blocked。
+- [x] 实现 immutable training-readiness builder：exact-date join、future/maturity/boundary
+  拒绝、split/modal coverage、JSONL/manifest hashes 和 balanced expansion queue。
+- [x] Notebook 15 在 CPU 上生成 1,000/120/120 readiness 报告，不调用 Gemini 或启动 SFT。
+- [ ] 运行 notebook 15 并按 manifest 的真实缺口设计可缓存、事件驱动的历史 evidence
+  expansion；不得为通过 gate 而降低样本要求。
 
 **Gate:** 会计恒等式、现金/仓位和费用测试通过；零成本与有成本结果均报告。
 

@@ -39,6 +39,7 @@ quant-ai-replay-evidence = "quant_ai.evidence_replay:main"
 quant-ai-gemini-batch = "quant_ai.gemini_batch:main"
 quant-ai-batch-report = "quant_ai.batch_report:main"
 quant-ai-trading-r1-labels = "quant_ai.trading_r1_labels:main"
+quant-ai-build-training-dataset = "quant_ai.training_dataset:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
