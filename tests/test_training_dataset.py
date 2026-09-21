@@ -7,7 +7,7 @@ import pytest
 from quant_ai.evidence_extractor import CompactEvidenceBundle, CompactFact
 from quant_ai.provenance import sha256_file, write_json_atomic
 from quant_ai.trading_r1_labels import LABEL_VERSION
-from quant_ai.training_dataset import build_training_dataset
+from quant_ai.training_dataset import build_training_dataset, choose_validation_end
 
 
 def _fact(fact_id, modality, as_of):
@@ -191,3 +191,20 @@ def test_label_file_hash_is_part_of_every_sample(tmp_path):
     )
     row = json.loads((manifest.parent / "dataset.jsonl").read_text())
     assert row["provenance"]["labels_sha256"] == expected
+
+
+def test_validation_boundary_is_selected_from_mature_capacity():
+    labels = {
+        "train_end": "2024-10-30",
+        "records": [
+            _row("2024-11-01", "2024-11-22", "test"),
+            _row("2024-11-08", "2024-11-29", "test"),
+            _row("2024-12-02", "2024-12-23", "test"),
+            _row("2025-01-02", "2025-01-23", "test"),
+        ],
+    }
+    assert choose_validation_end(
+        labels, target_validation=2, target_test=2
+    ) == date(2024, 11, 29)
+    with pytest.raises(ValueError, match="No validation boundary"):
+        choose_validation_end(labels, target_validation=3, target_test=2)

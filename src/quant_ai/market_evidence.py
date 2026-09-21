@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-from datetime import datetime, time, timedelta, timezone
+from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 
 from quant_ai.evidence_builder import EvidenceBundle, EvidenceRecord
@@ -88,15 +88,26 @@ def calculate_market_records(frame, bundle: EvidenceBundle, metadata: dict[str, 
     return records
 
 
-def augment_market_file(source: Path, *, storage: Path, output: Path | None = None) -> Path:
+def download_market_snapshot(
+    ticker: str, *, start: date, end: date, storage: Path
+):
+    """Download one immutable OHLCV snapshot for reuse across many decision dates."""
+    import pandas as pd
     import yfinance as yf
 
-    payload = source.read_bytes()
-    bundle = EvidenceBundle.model_validate_json(payload)
-    start = bundle.decision_time.date() - timedelta(days=450)
-    end = bundle.decision_time.date() + timedelta(days=1)
+    index_path = (
+        storage / "data" / "raw" / "market_snapshots" / f"{ticker}_{start}_{end}.json"
+    )
+    if index_path.exists():
+        metadata = json.loads(index_path.read_text())
+        raw_path = Path(metadata["raw_path"])
+        payload = raw_path.read_bytes()
+        if hashlib.sha256(payload).hexdigest() != metadata["payload_sha256"]:
+            raise ValueError(f"Cached market snapshot hash mismatch: {ticker}")
+        return pd.read_csv(raw_path), metadata
+
     frame = yf.download(
-        bundle.ticker,
+        ticker,
         start=start.isoformat(),
         end=end.isoformat(),
         auto_adjust=True,
@@ -104,7 +115,7 @@ def augment_market_file(source: Path, *, storage: Path, output: Path | None = No
         multi_level_index=False,
     )
     if frame.empty:
-        raise RuntimeError(f"Yahoo Finance returned no rows for {bundle.ticker}")
+        raise RuntimeError(f"Yahoo Finance returned no rows for {ticker}")
     csv_payload = frame.reset_index().to_csv(index=False).encode()
     digest = hashlib.sha256(csv_payload).hexdigest()
     raw_path = storage / "data" / "raw" / f"market-{digest}.csv"
@@ -117,9 +128,30 @@ def augment_market_file(source: Path, *, storage: Path, output: Path | None = No
         "fetched_at": datetime.now(timezone.utc).isoformat(),
         "payload_sha256": digest,
         "raw_path": str(raw_path),
-        "source_url": f"https://finance.yahoo.com/quote/{bundle.ticker}/history",
+        "source_url": f"https://finance.yahoo.com/quote/{ticker}/history",
     }
-    market_records = calculate_market_records(frame.reset_index(), bundle, metadata)
+    write_json_atomic(index_path, metadata)
+    return frame.reset_index(), metadata
+
+
+def augment_market_file(
+    source: Path,
+    *,
+    storage: Path,
+    output: Path | None = None,
+    snapshot: tuple | None = None,
+) -> Path:
+    payload = source.read_bytes()
+    bundle = EvidenceBundle.model_validate_json(payload)
+    if snapshot is None:
+        start = bundle.decision_time.date() - timedelta(days=450)
+        end = bundle.decision_time.date() + timedelta(days=1)
+        frame, metadata = download_market_snapshot(
+            bundle.ticker, start=start, end=end, storage=storage
+        )
+    else:
+        frame, metadata = snapshot
+    market_records = calculate_market_records(frame, bundle, metadata)
     augmented = bundle.model_copy(
         update={
             "records": [record for record in bundle.records if record.modality != "market"]

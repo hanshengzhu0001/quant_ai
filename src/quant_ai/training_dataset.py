@@ -19,6 +19,36 @@ DATASET_VERSION = "evidence-label-dataset-v1"
 MODALITIES = ("market", "fundamentals", "macro", "news", "regulatory")
 
 
+def choose_validation_end(
+    labels: dict[str, Any], *, target_validation: int, target_test: int
+) -> date:
+    """Choose the earliest leakage-safe boundary that makes both holdouts feasible."""
+    train_end = date.fromisoformat(labels["train_end"])
+    rows = [
+        row
+        for row in labels.get("records", [])
+        if row.get("split") == "test" and row.get("label") and row.get("label_end_date")
+    ]
+    candidates = sorted(
+        {date.fromisoformat(row["label_end_date"]) for row in rows if row["label_end_date"]}
+    )
+    for boundary in candidates:
+        if boundary <= train_end:
+            continue
+        validation = sum(
+            date.fromisoformat(row["decision_date"]) <= boundary
+            and date.fromisoformat(row["label_end_date"]) <= boundary
+            for row in rows
+        )
+        test = sum(date.fromisoformat(row["decision_date"]) > boundary for row in rows)
+        if validation >= target_validation and test >= target_test:
+            return boundary
+    raise ValueError(
+        "No validation boundary can satisfy "
+        f"validation={target_validation} and test={target_test} with current labels"
+    )
+
+
 def _split_label(row: dict[str, Any], validation_end: date) -> tuple[str | None, str | None]:
     if not row.get("label") or not row.get("label_end_date"):
         return None, "label_unavailable_or_unmatured"

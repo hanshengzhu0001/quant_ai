@@ -203,4 +203,7 @@ quant-ai-build-evidence \
 - [x] 下一交易日开盘、固定 7 日 horizon 的单次历史评分
 - [x] walk-forward 日期、标签、purge/embargo、基线与缓存索引
 - [x] period-aware annual SEC facts 与付费前 evidence coverage gate
+- [x] AAPL/MSFT/NVDA 六日期 issuer evidence pilot（6/6 eligible）
+- [x] 可恢复、共享 SEC/FRED/market cache 的批量 evidence materializer
+- [ ] decision-only SFT readiness gate（train/validation/test = 1000/120/120）
 - [ ] walk-forward 无泄漏回测
