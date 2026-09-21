@@ -53,6 +53,12 @@ and rejects missing or ambiguous metrics. HTTP 429/5xx collection errors receive
 a separate ten-attempt retry budget; other failures remain terminal after three.
 Every failed attempt remains recorded in the checkpoint.
 
+Extractor v3.5 replaces Apple's fragile flattened-text annual path with the
+hash-verified inline-XBRL duration/context parser already validated for quarterly
+filings. Annual-only windows now retain product, Services, regional and
+consolidated GAAP facts. Legacy text extraction remains a fallback for unusual
+old filings and test fixtures; it cannot override successfully parsed XBRL.
+
 A partially processed queue is reported as incomplete. Its pending count is
 distinct from a refreshed readiness expansion plan, and zero pending rows does
 not override the SFT coverage gate. Neither the original 48 accepted rows nor

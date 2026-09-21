@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from quant_ai.evidence_builder import EvidenceBundle, EvidenceRecord
 from quant_ai.provenance import write_json_atomic
 
-EXTRACTOR_VERSION = "compact-evidence-v3.4"
+EXTRACTOR_VERSION = "compact-evidence-v3.5"
 NUMBER = r"([\d,]+(?:\.\d+)?)"
 MACRO_UNITS = {
     "CPIAUCSL": "index",
@@ -397,7 +397,14 @@ def compact_evidence(bundle: EvidenceBundle, source_sha256: str) -> CompactEvide
     if annuals:
         latest_annual = max(annuals, key=lambda record: record.available_at)
         if bundle.ticker == "AAPL":
-            facts.extend(extract_apple_annual_facts(latest_annual))
+            from quant_ai.sec_quarterly import extract_quarterly_facts
+
+            try:
+                annual_facts = extract_quarterly_facts(latest_annual, annual=True)
+            except (OSError, ValueError):
+                # Retain support for legacy text fixtures and unusual old filings.
+                annual_facts = extract_apple_annual_facts(latest_annual)
+            facts.extend(annual_facts)
         else:
             from quant_ai.sec_quarterly import extract_quarterly_facts
 

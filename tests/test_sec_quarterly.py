@@ -102,7 +102,10 @@ def test_generic_annual_duration_and_fiscal_period():
     payload = payload.replace(b"2024-12-29", b"2024-03-31")
     period, metrics = quarterly_metrics(payload, annual=True)
     assert period == "fy2025"
-    assert {m["metric"]: m["value"] for m in metrics}["total_revenue"] == 95000
+    annual_metrics = {m["metric"]: m["value"] for m in metrics}
+    assert annual_metrics["total_revenue"] == 95000
+    assert annual_metrics["iphone_revenue"] == 46000
+    assert annual_metrics["services_gross_margin_pct"] == 75
     # Annual contexts must not sneak into quarterly extraction.
     import pytest
 
