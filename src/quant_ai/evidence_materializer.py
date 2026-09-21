@@ -138,37 +138,10 @@ def materialize_evidence_queue(
     else:
         manifest = _new_manifest(readiness_path, queue)
 
-    # Re-extract cached evidence on a parser upgrade, preserving original artifacts.
-    for key, previous in list(manifest["results"].items()):
-        if previous.get("status") not in {"eligible", "blocked"}:
-            continue
-        compact_path = Path(previous["compact_path"])
-        if sha256_file(compact_path) != previous["compact_sha256"]:
-            raise ValueError(f"Checkpoint compact was modified: {key}")
-        compact = json.loads(compact_path.read_text())
-        if compact.get("extractor_version") == EXTRACTOR_VERSION:
-            continue
-        source = Path(previous.get(
-            "evidence_path", str(compact_path.parent / "evidence_with_market.json")
-        ))
-        repaired_path = source.parent / EXTRACTOR_VERSION / "evidence_compact.json"
-        if not repaired_path.exists():
-            extract_file(source, output=repaired_path)
-        audit = json.loads(audit_file(repaired_path).read_text())
-        manifest.setdefault("repair_history", []).append({"sample_id": key, **previous})
-        manifest["results"][key] = {
-            **previous,
-            "evidence_path": str(source),
-            "compact_path": str(repaired_path),
-            "compact_sha256": sha256_file(repaired_path),
-            "status": "eligible" if audit["eligible_for_paid_prediction"] else "blocked",
-            "counts": audit["counts"], "blockers": audit["blockers"],
-            "warnings": audit["warnings"],
-        }
-        manifest["summary"] = _summary(manifest, queue)
-        write_json_atomic(checkpoint_path, manifest)
-        print(key, "cached evidence repaired:", manifest["results"][key]["status"], flush=True)
-    manifest["extractor_version"] = EXTRACTOR_VERSION
+    # A completed migration is recorded in the checkpoint. Subsequent batches
+    # jump directly to pending rows instead of hashing every cached compact.
+    if manifest.get("extractor_version") != EXTRACTOR_VERSION:
+        _migrate_cached_evidence(manifest, queue, checkpoint_path)
 
     pending = [
         row
@@ -254,6 +227,44 @@ def materialize_evidence_queue(
         write_json_atomic(checkpoint_path, manifest)
         print(key, manifest["results"][key]["status"], flush=True)
     return checkpoint_path
+
+
+def _migrate_cached_evidence(
+    manifest: dict[str, Any], queue: list[dict[str, str]], checkpoint_path: Path
+) -> None:
+    """Re-extract old-version compacts once while preserving prior artifacts."""
+    for key, previous in list(manifest["results"].items()):
+        if previous.get("status") not in {"eligible", "blocked"}:
+            continue
+        compact_path = Path(previous["compact_path"])
+        if sha256_file(compact_path) != previous["compact_sha256"]:
+            raise ValueError(f"Checkpoint compact was modified: {key}")
+        compact = json.loads(compact_path.read_text())
+        if compact.get("extractor_version") == EXTRACTOR_VERSION:
+            continue
+        source = Path(previous.get(
+            "evidence_path", str(compact_path.parent / "evidence_with_market.json")
+        ))
+        repaired_path = source.parent / EXTRACTOR_VERSION / "evidence_compact.json"
+        if not repaired_path.exists():
+            extract_file(source, output=repaired_path)
+        audit = json.loads(audit_file(repaired_path).read_text())
+        manifest.setdefault("repair_history", []).append({"sample_id": key, **previous})
+        manifest["results"][key] = {
+            **previous,
+            "evidence_path": str(source),
+            "compact_path": str(repaired_path),
+            "compact_sha256": sha256_file(repaired_path),
+            "status": "eligible" if audit["eligible_for_paid_prediction"] else "blocked",
+            "counts": audit["counts"], "blockers": audit["blockers"],
+            "warnings": audit["warnings"],
+        }
+        manifest["summary"] = _summary(manifest, queue)
+        write_json_atomic(checkpoint_path, manifest)
+        print(key, "cached evidence repaired:", manifest["results"][key]["status"], flush=True)
+    manifest["extractor_version"] = EXTRACTOR_VERSION
+    manifest["migration_completed_at"] = datetime.now(timezone.utc).isoformat()
+    write_json_atomic(checkpoint_path, manifest)
 
 
 def _summary(manifest: dict[str, Any], queue: list[dict[str, str]]) -> dict[str, int]:

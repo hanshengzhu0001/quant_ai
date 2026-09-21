@@ -59,6 +59,11 @@ filings. Annual-only windows now retain product, Services, regional and
 consolidated GAAP facts. Legacy text extraction remains a fallback for unusual
 old filings and test fixtures; it cannot override successfully parsed XBRL.
 
+Once a cached migration completes, its extractor version and completion time are
+persisted in the checkpoint. Later batches skip the cached-result scan and begin
+at the first pending row. Notebook 17 permits up to 30 batches in one cell and
+stops automatically when pending reaches zero or no checkpoint progress occurs.
+
 A partially processed queue is reported as incomplete. Its pending count is
 distinct from a refreshed readiness expansion plan, and zero pending rows does
 not override the SFT coverage gate. Neither the original 48 accepted rows nor

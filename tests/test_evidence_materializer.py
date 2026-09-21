@@ -96,6 +96,7 @@ def test_materializer_reuses_snapshot_and_resumes(tmp_path, monkeypatch):
     original.write_text(json.dumps({"extractor_version": "compact-evidence-v3.2"}))
     report["results"][key]["compact_sha256"] = sha256_file(original)
     report["results"][key]["status"] = "blocked"
+    report["extractor_version"] = "compact-evidence-v3.2"
     write_json_atomic(checkpoint, report)
     materializer.materialize_evidence_queue(**args)
     repaired = json.loads(checkpoint.read_text())
