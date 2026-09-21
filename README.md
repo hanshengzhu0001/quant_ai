@@ -74,7 +74,14 @@ dates, so additional paid folds are paused pending an offline incremental-value
 audit. The final report cell now emits that anchor comparison without making
 Gemini requests.
 
-**Current next step: `notebooks/14_repair_evidence_and_labels.ipynb` on CPU.**
+**Current next step: `notebooks/16_issuer_evidence_pilot.ipynb` on CPU.**
+Enter GitHub, SEC contact and FRED credentials. This bounded pilot collects six
+diagnostic dates across AAPL/MSFT/NVDA, displays financial periods and blockers,
+and supports checkpoint resume. No Gemini key or GPU is needed. SPY is explicitly
+unsupported pending a historical ETF profile. The final cell joins pilot evidence
+to existing labels without promoting it into a new holdout or launching SFT.
+
+`notebooks/14_repair_evidence_and_labels.ipynb` repairs the original AAPL evidence.
 Enter GitHub/SEC/FRED credentials, rebuild fold 3 as a data diagnostic, and inspect
 FY2025 quarterly facts and event coverage blockers. No Gemini key is needed.
 The independent final cell builds five-class forward targets for AAPL/MSFT/NVDA/SPY,

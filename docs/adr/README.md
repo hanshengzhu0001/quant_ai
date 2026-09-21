@@ -27,6 +27,7 @@ ADR 记录已经接受的研究与工程决定。它们解释“为什么这样�
 | [0012](0012-protocol-v4-complete-attribution.md) | 六模态完整归因 contract | Accepted | fold 3 完成；付费扩展暂停 |
 | [0013](0013-quarterly-evidence-and-forward-labels.md) | 季度证据更新与无泄漏五分类目标 | Accepted | CPU notebook 14；待 Colab replay 验证 |
 | [0014](0014-immutable-training-readiness.md) | 不可变 evidence/label 数据集与训练 gate | Accepted | CPU notebook 15 |
+| [0015](0015-issuer-evidence-pilot.md) | 六日期 issuer 试采集与独立诊断 | Accepted | CPU notebook 16；待实测 |
 
 ## Innovation map
 

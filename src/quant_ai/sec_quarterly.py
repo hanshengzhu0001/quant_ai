@@ -56,13 +56,16 @@ class InlineFiling(HTMLParser):
             self.context = None
 
 
-def quarterly_metrics(payload: bytes) -> tuple[str, list[dict]]:
+def quarterly_metrics(
+    payload: bytes, *, annual: bool = False, generic: bool = False
+) -> tuple[str, list[dict]]:
     filing = InlineFiling(payload.decode("utf-8"))
     focus = {f.get("name", "").split(":")[-1]: f["text"] for f in filing.facts}
     year = focus.get("DocumentFiscalYearFocus", "")
     quarter = focus.get("DocumentFiscalPeriodFocus", "")
     end = focus.get("DocumentPeriodEndDate", "")
-    if not re.fullmatch(r"20\d{2}", year) or quarter not in {"Q1", "Q2", "Q3"}:
+    allowed = {"FY"} if annual else {"Q1", "Q2", "Q3"}
+    if not re.fullmatch(r"20\d{2}", year) or quarter not in allowed:
         raise ValueError("Quarterly fiscal year/period metadata missing or unsupported")
     try:
         period_end = date.fromisoformat(end)
@@ -85,7 +88,8 @@ def quarterly_metrics(payload: bytes) -> tuple[str, list[dict]]:
         if not ctx.get("startdate") or not ctx.get("enddate"):
             continue
         start, finish = date.fromisoformat(ctx["startdate"]), date.fromisoformat(ctx["enddate"])
-        if not 70 <= (finish - start).days <= 105:
+        minimum, maximum = (350, 380) if annual else (70, 105)
+        if not minimum <= (finish - start).days <= maximum:
             continue
         age = (period_end - finish).days
         period = "current" if age == 0 else "prior" if 350 <= age <= 380 else None
@@ -95,7 +99,11 @@ def quarterly_metrics(payload: bytes) -> tuple[str, list[dict]]:
         segment = members.get(dims[0]) if len(dims) == 1 else None
         name = fact.get("name", "").split(":")[-1]
         metric = None
-        if name == "RevenueFromContractWithCustomerExcludingAssessedTax":
+        if name in {
+            "RevenueFromContractWithCustomerExcludingAssessedTax",
+            "Revenues",
+            "SalesRevenueNet",
+        }:
             metric = f"{segment}_revenue" if segment else "total_revenue" if not dims else None
         elif name == "GrossProfit":
             metric = (
@@ -105,6 +113,10 @@ def quarterly_metrics(payload: bytes) -> tuple[str, list[dict]]:
             )
         elif name == "CostOfGoodsAndServicesSold" and segment == "services":
             metric = "services_cost"
+        elif generic and name in {"CostOfRevenue", "CostOfGoodsAndServicesSold"} and not dims:
+            metric = "total_cost"
+        elif generic and name == "OperatingIncomeLoss" and not dims:
+            metric = "operating_income"
         elif name in {"NetIncomeLoss", "EarningsPerShareDiluted"} and not dims:
             metric = "net_income" if name == "NetIncomeLoss" else "eps_diluted"
         if metric is None or fact.get("unitref", "").lower() not in {"usd", "usdperShare".lower()}:
@@ -122,6 +134,11 @@ def quarterly_metrics(payload: bytes) -> tuple[str, list[dict]]:
     # Repeated tags are common; conflicting values must not be picked arbitrarily.
     clean = {key: next(iter(v)) for key, v in values.items() if len(v) == 1}
     for period in ("current", "prior"):
+        if ("gross_profit", period) not in clean and ("total_cost", period) in clean:
+            if ("total_revenue", period) in clean:
+                clean[("gross_profit", period)] = (
+                    clean[("total_revenue", period)] - clean[("total_cost", period)]
+                )
         revenue = clean.get(("services_revenue", period))
         cost = clean.get(("services_cost", period))
         if revenue is not None and cost is not None:
@@ -148,27 +165,30 @@ def quarterly_metrics(payload: bytes) -> tuple[str, list[dict]]:
         results.append(
             {"metric": metric, "value": value, "prior": prior, "unit": unit, "period_end": end}
         )
-    return f"fy{year}.{quarter.lower()}", results
+    return (f"fy{year}" if annual else f"fy{year}.{quarter.lower()}"), results
 
 
-def extract_quarterly_facts(record):
+def extract_quarterly_facts(record, *, annual: bool = False):
     from quant_ai.evidence_extractor import CompactFact
 
     payload = Path(record.raw_path).read_bytes()
     if hashlib.sha256(payload).hexdigest() != record.payload_sha256:
         raise ValueError("Raw quarterly filing hash mismatch")
-    period, metrics = quarterly_metrics(payload)
+    period, metrics = quarterly_metrics(payload, annual=annual, generic=record.entity_id != "AAPL")
     facts = []
     for item in metrics:
         comparison = ""
         if item["prior"] is not None:
-            comparison = f" versus {item['prior']:,.2f} in the prior-year quarter"
+            comparison = f" versus {item['prior']:,.2f} in the prior-year " + (
+                "year" if annual else "quarter"
+            )
         facts.append(
             CompactFact(
                 fact_id=f"fundamentals.{item['metric']}.{period}",
                 modality="fundamentals",
                 statement=(
-                    f"{period.upper()} (quarter ended {item['period_end']}) "
+                    f"{period.upper()} ({'year' if annual else 'quarter'} "
+                    f"ended {item['period_end']}) "
                     f"{item['metric'].replace('_', ' ')}: {item['value']:,.2f} "
                     f"{item['unit']}{comparison}."
                 ),

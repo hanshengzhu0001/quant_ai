@@ -393,13 +393,21 @@ def compact_evidence(bundle: EvidenceBundle, source_sha256: str) -> CompactEvide
     annuals = [record for record in fundamentals if ".10-k." in record.evidence_id]
     facts: list[CompactFact] = []
     facts.extend(extract_market_facts(bundle.records))
+    event_blockers: list[str] = []
     if annuals:
         latest_annual = max(annuals, key=lambda record: record.available_at)
-        facts.extend(extract_apple_annual_facts(latest_annual))
+        if bundle.ticker == "AAPL":
+            facts.extend(extract_apple_annual_facts(latest_annual))
+        else:
+            from quant_ai.sec_quarterly import extract_quarterly_facts
+
+            try:
+                facts.extend(extract_quarterly_facts(latest_annual, annual=True))
+            except (OSError, ValueError) as exc:
+                event_blockers.append(f"Annual extraction failed: {exc}")
     else:
         warnings.append("No annual SEC filing was available for deterministic extraction.")
     facts.extend(extract_macro_facts(bundle.records))
-    event_blockers: list[str] = []
     quarterlies = [record for record in fundamentals if ".10-q." in record.evidence_id]
     if quarterlies:
         from quant_ai.sec_quarterly import extract_quarterly_facts
@@ -426,6 +434,8 @@ def compact_evidence(bundle: EvidenceBundle, source_sha256: str) -> CompactEvide
             "eps_diluted",
             "services_gross_margin_pct",
         )
+        if bundle.ticker != "AAPL":
+            required = ("total_revenue", "net_income", "eps_diluted", "gross_margin_pct")
         missing = [
             metric
             for metric in required

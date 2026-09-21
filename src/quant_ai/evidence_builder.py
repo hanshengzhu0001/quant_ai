@@ -333,6 +333,7 @@ def build_evidence(
     storage: Path,
     sec_user_agent: str,
     fred_api_key: str | None,
+    discovery_cache: RawCache | None = None,
 ) -> Path:
     generated_at = datetime.now(timezone.utc)
     run_id = generated_at.strftime("%Y%m%dT%H%M%S%fZ")
@@ -348,7 +349,9 @@ def build_evidence(
 
     sec_headers = {"User-Agent": sec_user_agent}
     submissions_url = SEC_SUBMISSIONS.format(cik=config.cik)
-    discovery_cache = RawCache(storage / "data" / "raw" / "sec_discovery" / run_id)
+    discovery_cache = discovery_cache or RawCache(
+        storage / "data" / "raw" / "sec_discovery" / run_id
+    )
     payload, metadata = discovery_cache.fetch(submissions_url, headers=sec_headers)
     submissions = json.loads(payload)
     forms = set(config.sec_forms) | ({"8-K"} if config.discover_earnings else set())

@@ -429,6 +429,10 @@ GRPO 每个 prompt 需要多条 rollout，显存之外还受生成时间限制�
   误入 Apple-specific evidence pipeline。
 - [ ] 扩展 label 日期范围并重新冻结 validation boundary，使 120 validation 与 120 test
   在成熟标签层面可达；实现 MSFT/NVDA issuer profiles 和 SPY ETF profile 后再扩 evidence。
+- [x] Notebook 16：AAPL/MSFT/NVDA 六日期 CPU 试采集；通用 issuer 财务字段、共享 SEC
+  discovery snapshot、按日期 checkpoint 和独立 readiness 诊断。
+- [ ] 在 Colab 验证 MSFT/NVDA 实际 filings、字段覆盖与 cutoff；通过前不开放千日期队列。
+- [ ] SPY holdings/NAV 历史数据源与 ETF profile、批量 market snapshot materializer。
 
 **Gate:** 会计恒等式、现金/仓位和费用测试通过；零成本与有成本结果均报告。
 

@@ -61,6 +61,13 @@ def audit_evidence_coverage(bundle: CompactEvidenceBundle) -> dict[str, Any]:
             for fact in bundle.facts
         ),
     }
+    if bundle.ticker in {"MSFT", "NVDA"}:
+        required_topics = {
+            metric: any(f.fact_id.startswith(f"fundamentals.{metric}.") for f in bundle.facts)
+            for metric in ("total_revenue", "net_income", "eps_diluted", "gross_margin_pct")
+        } | {"market_trend": required_topics["market_trend"]}
+    elif bundle.ticker != "AAPL":
+        blockers.append(f"Unsupported evidence profile: {bundle.ticker}")
     for topic, present in required_topics.items():
         if not present:
             blockers.append(f"Required topic is absent: {topic}")

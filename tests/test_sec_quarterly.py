@@ -58,6 +58,19 @@ def test_quarter_not_ytd_and_computed_service_margin():
     assert metrics["eps_diluted"]["value"] == 1.65
 
 
+def test_generic_annual_duration_and_fiscal_period():
+    payload = filing_html().replace(b">Q2<", b">FY<")
+    payload = payload.replace(b"2024-12-29", b"2024-03-31")
+    period, metrics = quarterly_metrics(payload, annual=True)
+    assert period == "fy2025"
+    assert {m["metric"]: m["value"] for m in metrics}["total_revenue"] == 95000
+    # Annual contexts must not sneak into quarterly extraction.
+    import pytest
+
+    with pytest.raises(ValueError):
+        quarterly_metrics(payload)
+
+
 def test_compaction_uses_quarter_and_blocks_missing_raw(tmp_path):
     payload = filing_html()
     raw = tmp_path / "filing.htm"
