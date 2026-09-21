@@ -2,7 +2,7 @@ import hashlib
 
 import pytest
 
-from quant_ai.earnings_evidence import extract_nvda_earnings
+from quant_ai.earnings_evidence import extract_msft_earnings, extract_nvda_earnings
 from quant_ai.evidence_builder import EvidenceBundle, EvidenceRecord
 from quant_ai.evidence_extractor import compact_evidence
 
@@ -18,6 +18,14 @@ Diluted earnings per share $0.57 $0.27 $1.18
 Non-GAAP ($ in millions, except earnings per share)
 Revenue $6,051 Net income $2,174 Diluted earnings per share $0.88
 Fiscal 2023 Summary GAAP Revenue $26,974</p>"""
+MSFT_TABLE = """<p>Microsoft revenue and earnings results.</p><p>
+INCOME STATEMENTS (In millions, except per share amounts) (Unaudited)
+Three Months Ended June 30, Twelve Months Ended June 30, 2023 2022 2023 2022
+Total revenue 56,189 51,865 211,915 198,270 Total cost of revenue 16,795 16,429 65,863 62,650
+Gross margin 39,394 35,436 146,052 135,620 Operating income 24,254 20,534 88,523 83,383
+Net income $20,081 $16,740 $72,361 $72,738 Earnings per share: Basic $2.70 $2.24 $9.72 $9.70
+Diluted $2.69 $2.23 $9.68 $9.65 Weighted average shares outstanding: Basic 7,434 7,474
+Diluted 7,467 7,506 COMPREHENSIVE INCOME STATEMENTS (In millions)</p>"""
 
 
 def record(tmp_path, payload=TABLE):
@@ -73,3 +81,20 @@ def test_raw_hash_tampering_is_rejected(tmp_path):
     (tmp_path / "exhibit.htm").write_text("changed")
     with pytest.raises(ValueError, match="hash mismatch"):
         extract_nvda_earnings(r)
+
+
+def test_microsoft_income_statement_uses_current_quarter_columns(tmp_path):
+    r = record(tmp_path, MSFT_TABLE).model_copy(update={"entity_id": "MSFT"})
+    facts = extract_msft_earnings(r)
+    assert [round(f.value, 6) for f in facts] == [
+        56189, 70.109808, 24254, 20081, 2.69
+    ]
+    assert all("fy2023.q4.earnings" in f.fact_id for f in facts)
+
+
+def test_microsoft_statement_fails_closed_on_missing_metric(tmp_path):
+    r = record(tmp_path, MSFT_TABLE.replace("Net income", "Income unavailable")).model_copy(
+        update={"entity_id": "MSFT"}
+    )
+    with pytest.raises(ValueError, match="Net income"):
+        extract_msft_earnings(r)

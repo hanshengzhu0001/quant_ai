@@ -20,7 +20,7 @@ def _fact(fact_id, modality, as_of):
     )
 
 
-def _compact(root, day, *, ticker="AAPL", future=False, extractor="compact-evidence-v3.3"):
+def _compact(root, day, *, ticker="AAPL", future=False, extractor="compact-evidence-v3.4"):
     facts = [_fact(f"market.metric{i}", "market", day) for i in range(8)] + [
         _fact("market.close_50_sma.latest", "market", day),
         _fact("fundamentals.iphone_revenue.fy2024", "fundamentals", "2024-09-01"),

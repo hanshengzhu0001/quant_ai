@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from quant_ai.evidence_builder import EvidenceBundle, EvidenceRecord
 from quant_ai.provenance import write_json_atomic
 
-EXTRACTOR_VERSION = "compact-evidence-v3.3"
+EXTRACTOR_VERSION = "compact-evidence-v3.4"
 NUMBER = r"([\d,]+(?:\.\d+)?)"
 MACRO_UNITS = {
     "CPIAUCSL": "index",
@@ -450,14 +450,14 @@ def compact_evidence(bundle: EvidenceBundle, source_sha256: str) -> CompactEvide
         if not financial_reports or latest_earnings.available_at > max(
             r.available_at for r in financial_reports
         ):
-            from quant_ai.earnings_evidence import extract_nvda_earnings
+            from quant_ai.earnings_evidence import extract_earnings
 
             extracted = []
             for exhibit in bundle.records:
                 if (exhibit.source == "SEC EDGAR earnings exhibit"
                         and exhibit.available_at == latest_earnings.available_at):
                     try:
-                        candidate = extract_nvda_earnings(exhibit)
+                        candidate = extract_earnings(exhibit)
                         if candidate:
                             extracted.append(candidate)
                     except (OSError, ValueError) as exc:

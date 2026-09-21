@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import urllib.error
 from collections import Counter
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
@@ -26,6 +27,7 @@ EXCLUDED_TICKERS = {
     "SPY": "ETF profile requires historical holdings/NAV evidence and is excluded from SFT v1"
 }
 FRED_SERIES = ("CPIAUCSL", "UNRATE", "FEDFUNDS", "DGS10")
+TRANSIENT_HTTP_CODES = {429, 500, 502, 503, 504}
 
 
 def restore_materialization(checkpoint_path: Path) -> dict[str, Any]:
@@ -177,7 +179,9 @@ def materialize_evidence_queue(
             and manifest["results"].get(
                 f"{row['ticker']}.{row['decision_date']}", {}
             ).get("attempts", 0)
-            < 3
+            < (10 if manifest["results"].get(
+                f"{row['ticker']}.{row['decision_date']}", {}
+            ).get("retryable") else 3)
         )
     ][:max_samples]
     if not pending:
@@ -237,10 +241,12 @@ def materialize_evidence_queue(
             }
         except Exception as exc:
             attempts = manifest["results"].get(key, {}).get("attempts", 0) + 1
+            retryable = isinstance(exc, urllib.error.HTTPError) and exc.code in TRANSIENT_HTTP_CODES
             manifest["results"][key] = {
                 **row,
                 "status": "failed",
                 "attempts": attempts,
+                "retryable": retryable,
                 "error": f"{type(exc).__name__}: {exc}",
             }
         manifest["updated_at"] = datetime.now(timezone.utc).isoformat()
@@ -253,7 +259,8 @@ def materialize_evidence_queue(
 def _summary(manifest: dict[str, Any], queue: list[dict[str, str]]) -> dict[str, int]:
     counts = Counter(item.get("status") for item in manifest["results"].values())
     terminal_failures = sum(
-        item.get("status") == "failed" and item.get("attempts", 0) >= 3
+        item.get("status") == "failed"
+        and item.get("attempts", 0) >= (10 if item.get("retryable") else 3)
         for item in manifest["results"].values()
     )
     finished = counts["eligible"] + counts["blocked"] + terminal_failures

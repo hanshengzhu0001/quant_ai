@@ -46,6 +46,13 @@ into version-specific subdirectories; original artifacts and checkpoint repair
 history are retained. This migration makes no external requests. Normal pending
 collection follows in bounded batches (default five batches of 50 attempts).
 
+Extractor v3.4 adds the corresponding Microsoft unaudited income-statement
+format. It selects only the first three-month GAAP column, computes gross-margin
+percentage from quarterly gross margin and revenue, validates the fiscal quarter,
+and rejects missing or ambiguous metrics. HTTP 429/5xx collection errors receive
+a separate ten-attempt retry budget; other failures remain terminal after three.
+Every failed attempt remains recorded in the checkpoint.
+
 A partially processed queue is reported as incomplete. Its pending count is
 distinct from a refreshed readiness expansion plan, and zero pending rows does
 not override the SFT coverage gate. Neither the original 48 accepted rows nor

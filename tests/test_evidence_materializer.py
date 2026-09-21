@@ -1,4 +1,5 @@
 import json
+import urllib.error
 
 import pytest
 
@@ -152,3 +153,26 @@ def test_bounded_batches_stop_when_queue_finishes(tmp_path, monkeypatch):
     monkeypatch.setattr(materializer, "materialize_evidence_queue", run)
     materializer.run_materialization_batches(batches=5, checkpoint_path=path)
     assert len(calls) == 1
+
+
+def test_transient_http_failure_gets_extended_retry_budget(tmp_path, monkeypatch):
+    source = readiness(tmp_path / "readiness.json")
+    data = json.loads(source.read_text())
+    data["evidence_expansion_plan"]["dates"] = data["evidence_expansion_plan"]["dates"][:1]
+    write_json_atomic(source, data)
+    monkeypatch.setattr(materializer, "download_market_snapshot", lambda *a, **kw: (object(), {}))
+    error = urllib.error.HTTPError("https://example.com", 502, "bad gateway", {}, None)
+    monkeypatch.setattr(
+        materializer, "build_evidence", lambda *a, **kw: (_ for _ in ()).throw(error)
+    )
+    checkpoint = tmp_path / "checkpoint.json"
+    materializer.materialize_evidence_queue(
+        readiness_path=source, storage=tmp_path, checkpoint_path=checkpoint,
+        sec_user_agent="quant-ai test@example.com", fred_api_key="key", max_samples=1,
+    )
+    report = json.loads(checkpoint.read_text())
+    failure = next(iter(report["results"].values()))
+    assert failure["retryable"] is True
+    assert failure["attempts"] == 1
+    assert report["summary"]["terminal_failed"] == 0
+    assert report["summary"]["pending"] == 1
