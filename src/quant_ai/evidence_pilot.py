@@ -37,11 +37,11 @@ def run_pilot(
         raise ValueError("SEC contact User-Agent and FRED key are required")
     if manifest_path.exists():
         manifest = json.loads(manifest_path.read_text())
-        if manifest.get("pilot_version") != "issuer-pilot-v1":
-            raise ValueError("Incompatible pilot checkpoint")
+        if manifest.get("pilot_version") != "issuer-pilot-v2":
+            raise ValueError("Stale pilot checkpoint: clear RESUME_MANIFEST to create a new v2 run")
     else:
         manifest = {
-            "pilot_version": "issuer-pilot-v1",
+            "pilot_version": "issuer-pilot-v2",
             "purpose": "diagnostic; not SFT-ready",
             "created_at": datetime.now(timezone.utc).isoformat(),
             "makes_llm_calls": False,

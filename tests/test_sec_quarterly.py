@@ -6,6 +6,45 @@ from quant_ai.evidence_extractor import compact_evidence
 from quant_ai.sec_quarterly import quarterly_metrics
 
 
+def test_nested_date_keeps_outer_and_inner_facts():
+    from quant_ai.sec_quarterly import InlineFiling
+
+    payload = filing_html().replace(
+        b"March 29, 2025",
+        b'March 29, <ix:nonNumeric name="dei:DocumentFiscalYearFocus">2025</ix:nonNumeric>',
+    )
+    assert quarterly_metrics(payload)[0] == "fy2025.q2"
+    facts = InlineFiling(payload.decode()).facts
+    assert any(f["text"] == "March 29, 2025" for f in facts)
+
+
+def test_units_resolve_definitions_not_identifier_spelling():
+    payload = filing_html().replace(b'unitRef="usd"', b'unitRef="U_Dollars"')
+    payload = payload.replace(b'unitRef="usdPerShare"', b'unitRef="U_DollarsShare"')
+    units = (
+        b'<xbrli:unit id="U_Dollars"><xbrli:measure>iso4217:USD</xbrli:measure></xbrli:unit>'
+        b'<xbrli:unit id="U_DollarsShare"><xbrli:divide><xbrli:unitNumerator>'
+        b'<xbrli:measure>iso4217:USD</xbrli:measure></xbrli:unitNumerator>'
+        b'<xbrli:unitDenominator><xbrli:measure>xbrli:shares</xbrli:measure>'
+        b'</xbrli:unitDenominator></xbrli:divide></xbrli:unit>'
+    )
+    metrics = {m["metric"]: m["value"] for m in quarterly_metrics(units + payload)[1]}
+    assert metrics["total_revenue"] == 95000
+    assert metrics["eps_diluted"] == 1.65
+    assert not quarterly_metrics(units.replace(b"iso4217:USD", b"iso4217:EUR") + payload)[1]
+
+
+def test_earnings_exhibit_labels_with_nonstandard_filenames():
+    from quant_ai.evidence_builder import earnings_exhibit_links
+
+    payload = b'''<a href="q2fy25pr.htm"><span>99.1</span></a>
+    <a href="q2fy25cfocommentary.htm">99.2</a>
+    <a href="unrelated.htm">Other</a><a href="ex99.htm">Release</a>'''
+    assert earnings_exhibit_links(payload) == [
+        "ex99.htm", "q2fy25cfocommentary.htm", "q2fy25pr.htm"
+    ]
+
+
 def filing_html():
     def context(name, start, end, member=""):
         dimension = f"<xbrldi:explicitMember>{member}</xbrldi:explicitMember>" if member else ""

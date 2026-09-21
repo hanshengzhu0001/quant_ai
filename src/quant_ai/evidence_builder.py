@@ -19,7 +19,44 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from quant_ai.provenance import write_json_atomic
 
-PARSER_VERSION = "evidence-builder-v1"
+PARSER_VERSION = "evidence-builder-v2"
+
+
+def earnings_exhibit_links(payload: bytes) -> list[str]:
+    """Recognize exhibit labels as well as conventional exhibit filenames."""
+    class Links(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.href = None
+            self.parts = []
+            self.links = set()
+
+        def handle_starttag(self, tag, attrs):
+            if tag == "a":
+                self.href = dict(attrs).get("href")
+                self.parts = []
+
+        def handle_data(self, data):
+            if self.href:
+                self.parts.append(data)
+
+        def handle_endtag(self, tag):
+            if tag == "a" and self.href:
+                label = " ".join(self.parts)
+                if self.href.lower().endswith((".htm", ".html")) and (
+                    re.search(r"(?:ex(?:hibit)?[-_]?99|ex99)", self.href, re.I)
+                    or re.search(
+                        r"\b99\.[12]\b|earnings release|press release|CFO commentary", label, re.I
+                    )
+                ):
+                    self.links.add(self.href)
+                self.href = None
+
+    parser = Links()
+    parser.feed(payload.decode("utf-8"))
+    return sorted(parser.links)
+
+
 SEC_SUBMISSIONS = "https://data.sec.gov/submissions/CIK{cik}.json"
 SEC_ARCHIVES = "https://www.sec.gov/Archives/edgar/data/{cik}/{accession}/{document}"
 FRED_OBSERVATIONS = "https://api.stlouisfed.org/fred/series/observations"
@@ -369,15 +406,7 @@ def build_evidence(
         text = html_to_text(document)
         if filing["form"] == "8-K":
             # Read earnings exhibits referenced by the accepted filing, not live newsroom pages.
-            links = re.findall(r"href=[\"\']([^\"\']+)[\"\']", document.decode(), re.I)
-            exhibits = sorted(
-                {
-                    link
-                    for link in links
-                    if re.search(r"(?:ex(?:hibit)?[-_]?99|ex99)", link, re.I)
-                    and link.lower().endswith((".htm", ".html"))
-                }
-            )
+            exhibits = earnings_exhibit_links(document)
             for link in exhibits:
                 url = urllib.parse.urljoin(document_url, link)
                 if not url.startswith(document_url.rsplit("/", 1)[0] + "/"):

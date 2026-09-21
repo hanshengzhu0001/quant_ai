@@ -19,11 +19,20 @@ class InlineFiling(HTMLParser):
         self.contexts: dict[str, dict] = {}
         self.facts: list[dict] = []
         self.context: dict | None = None
-        self.capture: tuple[str, dict, list[str]] | None = None
+        self.captures: list[tuple[str, dict, list[str]]] = []
+        self.units: dict[str, dict[str, list[str]]] = {}
+        self.unit = None
+        self.unit_side = "numerator"
         self.feed(html)
 
     def handle_starttag(self, tag, attrs):
         attrs = dict(attrs)
+        if tag == "xbrli:unit":
+            self.unit = {"numerator": [], "denominator": []}
+            self.units[attrs["id"]] = self.unit
+            self.unit_side = "numerator"
+        if tag == "xbrli:unitdenominator":
+            self.unit_side = "denominator"
         if tag == "xbrli:context":
             self.context = {"members": []}
             self.contexts[attrs["id"]] = self.context
@@ -33,25 +42,31 @@ class InlineFiling(HTMLParser):
             "xbrldi:explicitmember",
             "ix:nonfraction",
             "ix:nonnumeric",
+            "xbrli:measure",
         }:
-            self.capture = (tag, attrs, [])
+            self.captures.append((tag, attrs, []))
 
     def handle_data(self, text):
-        if self.capture:
-            self.capture[2].append(text)
+        for capture in self.captures:
+            capture[2].append(text)
 
     def handle_endtag(self, tag):
-        if self.capture and self.capture[0] == tag:
-            _, attrs, parts = self.capture
+        if self.captures and self.captures[-1][0] == tag:
+            _, attrs, parts = self.captures.pop()
             value = "".join(parts).strip()
-            if tag.startswith("ix:"):
+            if tag == "xbrli:measure" and self.unit is not None:
+                self.unit[self.unit_side].append(value.split(":")[-1].lower())
+            elif tag.startswith("ix:"):
                 self.facts.append({**attrs, "text": value})
             elif self.context is not None:
                 if tag == "xbrldi:explicitmember":
                     self.context["members"].append(value.split(":")[-1].lower())
                 else:
                     self.context[tag.split(":")[-1]] = value
-            self.capture = None
+        if tag == "xbrli:unit":
+            self.unit = None
+        if tag == "xbrli:unitdenominator":
+            self.unit_side = "numerator"
         if tag == "xbrli:context":
             self.context = None
 
@@ -119,7 +134,15 @@ def quarterly_metrics(
             metric = "operating_income"
         elif name in {"NetIncomeLoss", "EarningsPerShareDiluted"} and not dims:
             metric = "net_income" if name == "NetIncomeLoss" else "eps_diluted"
-        if metric is None or fact.get("unitref", "").lower() not in {"usd", "usdperShare".lower()}:
+        unit_id = fact.get("unitref", "")
+        unit = filing.units.get(unit_id)
+        expected_denominator = ["shares"] if metric == "eps_diluted" else []
+        valid_unit = (
+            unit == {"numerator": ["usd"], "denominator": expected_denominator}
+            if unit is not None
+            else unit_id.lower() == ("usdpershare" if metric == "eps_diluted" else "usd")
+        )
+        if metric is None or not valid_unit:
             continue
         try:
             raw = fact["text"].replace(",", "").replace("−", "-").replace("—", "0")

@@ -26,3 +26,20 @@ The main collection capability defaults remain AAPL-only pending live pilot revi
 
 No Gemini invocation, SFT, explanation synthesis or A100 allocation occurs. A
 decision-only SFT dataset remains distinct from verified thesis supervision.
+
+## Pilot parser repair (2026-09-21)
+
+The first live pilot exposed nested inline-XBRL date captures, arbitrary MSFT
+unit identifiers, and NVDA EX-99 attachments whose filenames omit `ex99`.
+The parser now preserves nested facts, resolves declared currency/share units,
+and discovers earnings attachments from their link labels. Same-accession URL
+restriction and acceptance-time cutoffs remain unchanged.
+
+Extractor `compact-evidence-v3.2`, builder `evidence-builder-v2`, and checkpoint
+`issuer-pilot-v2` identify the repaired pipeline. Old checkpoints are rejected,
+not overwritten or reused as repaired evidence. Notebook 16 automatically starts
+a new checkpoint when its in-memory path points to v1; leave RESUME_MANIFEST blank.
+Repaired MSFT FY2024/Q1 FY2025 and NVDA FY2024 extraction was checked against real
+filing HTML; both NVDA FY2025 Q2/Q3 earnings attachment links were also checked.
+Full six-date SEC/FRED/market replay still requires Colab credentials and network
+access. Passing local regression tests does not assert that replay succeeded.
