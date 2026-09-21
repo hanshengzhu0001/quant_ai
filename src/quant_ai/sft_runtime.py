@@ -31,7 +31,7 @@ def load_jsonl(path: Path) -> list[dict[str, Any]]:
 def score_decision_labels(
     model: Any, tokenizer: Any, prompt: list[dict[str, str]]
 ) -> dict[str, float]:
-    """Return normalized candidate-label likelihoods in one batched forward pass."""
+    """Score exact labels without materializing sequence-wide vocabulary logits."""
     import torch
 
     prompt_ids = tokenizer.apply_chat_template(
@@ -39,32 +39,26 @@ def score_decision_labels(
     )
     device = next(model.parameters()).device
     prompt_ids = prompt_ids.to(device)
-    candidates = [
-        tokenizer(label, add_special_tokens=False, return_tensors="pt").input_ids[0].to(device)
-        for label in DECISION_LABELS
-    ]
-    lengths = [prompt_ids.shape[1] + candidate.shape[0] for candidate in candidates]
-    maximum = max(lengths)
-    pad_id = tokenizer.pad_token_id
-    input_ids = torch.full(
-        (len(candidates), maximum), pad_id, dtype=torch.long, device=device
-    )
-    attention_mask = torch.zeros_like(input_ids)
-    for index, candidate in enumerate(candidates):
-        sequence = torch.cat((prompt_ids[0], candidate))
-        input_ids[index, : sequence.shape[0]] = sequence
-        attention_mask[index, : sequence.shape[0]] = 1
-    with torch.inference_mode():
-        logits = model(input_ids=input_ids, attention_mask=attention_mask).logits
-    token_log_probs = torch.log_softmax(logits[:, :-1, :], dim=-1)
-    next_tokens = input_ids[:, 1:]
-    selected = token_log_probs.gather(-1, next_tokens.unsqueeze(-1)).squeeze(-1)
     scores = []
-    prompt_length = prompt_ids.shape[1]
-    for index, candidate in enumerate(candidates):
-        start = prompt_length - 1
-        end = start + candidate.shape[0]
-        scores.append(selected[index, start:end].mean())
+    for label in DECISION_LABELS:
+        candidate = tokenizer(
+            label, add_special_tokens=False, return_tensors="pt"
+        ).input_ids[0].to(device)
+        # The final input token predicts nothing we need. Omitting it means the
+        # last N logits predict exactly the N candidate tokens. Qwen's
+        # logits_to_keep avoids allocating [sequence, vocabulary] logits.
+        input_ids = torch.cat((prompt_ids[0], candidate[:-1])).unsqueeze(0)
+        attention_mask = torch.ones_like(input_ids)
+        with torch.inference_mode():
+            logits = model(
+                input_ids=input_ids,
+                attention_mask=attention_mask,
+                logits_to_keep=int(candidate.shape[0]),
+            ).logits[0]
+        token_log_probs = torch.log_softmax(logits.float(), dim=-1)
+        indexes = torch.arange(candidate.shape[0], device=device)
+        scores.append(token_log_probs[indexes, candidate].mean())
+        del input_ids, attention_mask, logits, token_log_probs
     probabilities = torch.softmax(torch.stack(scores), dim=0).detach().cpu().tolist()
     return dict(zip(DECISION_LABELS, probabilities, strict=True))
 
