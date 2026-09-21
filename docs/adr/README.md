@@ -29,7 +29,8 @@ ADR 记录已经接受的研究与工程决定。它们解释“为什么这样�
 | [0014](0014-immutable-training-readiness.md) | 不可变 evidence/label 数据集与训练 gate | Accepted | CPU notebook 15 |
 | [0015](0015-issuer-evidence-pilot.md) | 六日期 issuer 试采集与独立诊断 | Accepted | 6/6 eligible；SPY 明确排除 |
 | [0016](0016-bulk-evidence-materialization.md) | 三 issuer 批量证据采集与 SFT gate | Accepted | 1000/120/120 gate 已通过 |
-| [0017](0017-decision-only-sft-baseline.md) | 不可变五分类 QLoRA baseline 与冻结测试评估 | Accepted | A100 notebook 18 已实现；待运行 |
+| [0017](0017-decision-only-sft-baseline.md) | 不可变五分类 QLoRA baseline 与冻结测试评估 | Accepted | v1 run 已完成并保存 |
+| [0018](0018-sft-scoring-and-collapse-audit.md) | 完整答案评分、mask/truncation 与类别塌缩诊断 | Accepted | A100 notebook 19；待 validation audit |
 
 ## Innovation map
 

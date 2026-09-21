@@ -32,7 +32,7 @@ four deterministic baselines, and aggregate classification/calibration/trading
 metrics. It discovers successful grounded artifacts in Drive and never reruns
 them. Pending dates are recorded but not sent to Gemini automatically.
 
-`notebooks/06_replay_evidence.ipynb` takes at most six dates from one test fold
+`notebooks/archive/06_replay_evidence.ipynb` takes at most six dates from one test fold
 and builds/audits their evidence without an LLM. The paid workflow now refuses
 to run unless deterministic coverage and staleness checks pass. Annual Apple
 fundamental fact IDs are period-aware rather than hard-coded to FY2024. Folds
@@ -43,29 +43,29 @@ Protocol v3 is an explicitly labeled research extension, not a claim of exact
 TradingAgents reproduction. It adds an auditable deterministic trend prior,
 three-class probabilities, evidence-age context, and normalized modality
 contributions while preserving protocol-v2 artifacts and defaults.
-`notebooks/09_protocol_offline_preflight.ipynb` displays those deterministic
+`notebooks/archive/09_protocol_offline_preflight.ipynb` displays those deterministic
 inputs for every eligible active-fold replay date and makes no Gemini requests. It
 does not display realized labels, preserving the prospective evaluation gate.
 
-`notebooks/10_protocol_v3_single_date.ipynb` preregisters `2024-12-13`, the
+`notebooks/archive/10_protocol_v3_single_date.ipynb` preregisters `2024-12-13`, the
 first eligible unseen fold-2 date, and runs at most one protocol-v3 prediction.
 Its paid cell is capped at 12 requests and $1 estimated cost; v3 artifacts do
 not overwrite protocol v2. The prediction was correct, but its incomplete
 modality-attribution list is retained as a protocol defect and excluded by the
 strengthened formal audit; protocol v4 requires all six modality entries.
 
-`notebooks/11_protocol_v4_single_date.ipynb` preregisters the next fold-2 date,
+`notebooks/archive/11_protocol_v4_single_date.ipynb` preregisters the next fold-2 date,
 `2024-12-20`, and holds every other method choice fixed while enforcing the
 complete six-modality attribution contract. Its paid cell retains the same
 12-request and $1 estimated-cost limits.
 
-`notebooks/12_complete_protocol_v4_fold.ipynb` runs the four remaining dates
+`notebooks/archive/12_complete_protocol_v4_fold.ipynb` runs the four remaining dates
 under the frozen v4 protocol, with 48-request/$4 whole-batch caps. Its report
 adds multiclass Brier/log-loss and separates classification dates from
 non-overlapping trading windows; the known-outcome v3 date is explicitly
 excluded rather than rerun.
 
-`notebooks/13_protocol_v4_fold3.ipynb` runs all six preregistered dates in the
+`notebooks/archive/13_protocol_v4_fold3.ipynb` runs all six preregistered dates in the
 untouched third fold under the unchanged v4 protocol. It uses 72-request/$6
 whole-batch hard limits and produces a fold-local classification/calibration
 report plus non-overlapping trading metrics. The completed fold scored 0/6;
@@ -74,14 +74,13 @@ dates, so additional paid folds are paused pending an offline incremental-value
 audit. The final report cell now emits that anchor comparison without making
 Gemini requests.
 
-**Current next step: `notebooks/18_decision_only_sft.ipynb` on one Colab A100.**
-The immutable data gate passed with 1,000 train, 120 validation and 120 frozen-test
-samples. Notebook 18 revalidates the readiness manifest, JSONL and every compact
-hash before creating label-only prompt/completion records. It trains a reproducible
-Qwen2.5-7B-Instruct QLoRA adapter, saves checkpoints and loss history, and opens the
-frozen test file only after training completes. It evaluates both the untouched
-base model and adapter with macro-F1, balanced accuracy, confusion matrices and
-calibration metrics. This is not thesis/citation or full Trading-R1 supervision.
+**Current next step: `notebooks/19_sft_scoring_audit.ipynb` on one Colab A100.**
+Notebook 18 completed the first decision-only QLoRA run and preserved its frozen-test
+result. Notebook 19 uses train/validation only to audit raw-label mean scoring against
+complete chat-answer likelihood and greedy generation, verify target masking and
+truncation, compare simple non-LLM baselines, and evaluate retained checkpoints. It
+writes a separate diagnostic recommendation before any retraining decision. The v1
+test result is not overwritten or reused for model selection.
 
 `notebooks/14_repair_evidence_and_labels.ipynb` repairs the original AAPL evidence.
 Enter GitHub/SEC/FRED credentials, rebuild fold 3 as a data diagnostic, and inspect
@@ -105,7 +104,7 @@ the repository setup cell. The queue currently admits AAPL only; other label
 tickers remain explicitly unsupported until issuer/ETF evidence profiles exist.
 Notebook 17 subsequently materialized enough evidence for all three gates to pass.
 
-The completed notebook path was `01 → 02 → 05 → 06 → 09 → 10 → 11 → 12 → 13`. Completed
+The completed research path through protocol v4 was `01 → 02 → 05 → 06 → 09 → 10 → 11 → 12 → 13`. Completed
 one-off prediction/evaluation and protocol-v2 notebooks are retained under
 `notebooks/archive/` for audit and ablation work; they are not part of the
 current execution path. Their cell outputs are intentionally cleared because
