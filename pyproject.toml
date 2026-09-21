@@ -23,6 +23,17 @@ dev = [
   "pytest>=8.0",
   "ruff>=0.15",
 ]
+train = [
+  "accelerate>=1.2,<2",
+  "bitsandbytes>=0.45,<1",
+  "datasets>=3,<5",
+  "huggingface-hub>=0.27,<1",
+  "matplotlib>=3.9,<4",
+  "peft>=0.14,<1",
+  "torch>=2.5",
+  "transformers>=4.48,<5",
+  "trl==0.28.0",
+]
 
 [project.scripts]
 quant-ai-baseline = "quant_ai.baseline:main"

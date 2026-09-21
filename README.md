@@ -74,12 +74,14 @@ dates, so additional paid folds are paused pending an offline incremental-value
 audit. The final report cell now emits that anchor comparison without making
 Gemini requests.
 
-**Current next step: `notebooks/16_issuer_evidence_pilot.ipynb` on CPU.**
-Enter GitHub, SEC contact and FRED credentials. This bounded pilot collects six
-diagnostic dates across AAPL/MSFT/NVDA, displays financial periods and blockers,
-and supports checkpoint resume. No Gemini key or GPU is needed. SPY is explicitly
-unsupported pending a historical ETF profile. The final cell joins pilot evidence
-to existing labels without promoting it into a new holdout or launching SFT.
+**Current next step: `notebooks/18_decision_only_sft.ipynb` on one Colab A100.**
+The immutable data gate passed with 1,000 train, 120 validation and 120 frozen-test
+samples. Notebook 18 revalidates the readiness manifest, JSONL and every compact
+hash before creating label-only prompt/completion records. It trains a reproducible
+Qwen2.5-7B-Instruct QLoRA adapter, saves checkpoints and loss history, and opens the
+frozen test file only after training completes. It evaluates both the untouched
+base model and adapter with macro-F1, balanced accuracy, confusion matrices and
+calibration metrics. This is not thesis/citation or full Trading-R1 supervision.
 
 `notebooks/14_repair_evidence_and_labels.ipynb` repairs the original AAPL evidence.
 Enter GitHub/SEC/FRED credentials, rebuild fold 3 as a data diagnostic, and inspect
@@ -95,13 +97,13 @@ For a local price CSV with `ticker,date,close` columns:
 quant-ai-trading-r1-labels --prices prices.csv --train-end 2024-10-30 --output labels.json
 ```
 
-`notebooks/15_training_readiness.ipynb` is the next CPU-only step. It joins the
+`notebooks/15_training_readiness.ipynb` joins the
 latest labels with exact-date v3.1 evidence, writes an immutable JSONL/manifest,
 and generates a balanced collection queue for the missing 1,000 train, 120
 validation and 120 test pairs. It makes no external data or Gemini calls after
 the repository setup cell. The queue currently admits AAPL only; other label
 tickers remain explicitly unsupported until issuer/ETF evidence profiles exist.
-SFT remains disabled until all three gates pass.
+Notebook 17 subsequently materialized enough evidence for all three gates to pass.
 
 The completed notebook path was `01 → 02 → 05 → 06 → 09 → 10 → 11 → 12 → 13`. Completed
 one-off prediction/evaluation and protocol-v2 notebooks are retained under
