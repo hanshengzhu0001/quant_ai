@@ -28,6 +28,46 @@ EXCLUDED_TICKERS = {
 FRED_SERIES = ("CPIAUCSL", "UNRATE", "FEDFUNDS", "DGS10")
 
 
+def restore_materialization(checkpoint_path: Path) -> dict[str, Any]:
+    """Restore the original immutable inputs, never rebuild a queue during resume."""
+    manifest = json.loads(checkpoint_path.read_text())
+    if manifest.get("materializer_version") != MATERIALIZER_VERSION:
+        raise ValueError("Incompatible materializer checkpoint")
+    readiness_path = Path(manifest["readiness_path"])
+    if sha256_file(readiness_path) != manifest["readiness_sha256"]:
+        raise ValueError("Original readiness manifest was modified")
+    readiness = json.loads(readiness_path.read_text())
+    labels_path = Path(readiness["sources"]["labels_path"])
+    if sha256_file(labels_path) != readiness["sources"]["labels_sha256"]:
+        raise ValueError("Original labels were modified")
+    if manifest["queue"] != _queue(readiness):
+        raise ValueError("Checkpoint queue differs from readiness manifest")
+    for key, result in manifest["results"].items():
+        if result.get("status") in {"eligible", "blocked"}:
+            if sha256_file(Path(result["compact_path"])) != result["compact_sha256"]:
+                raise ValueError(f"Checkpoint compact was modified: {key}")
+    return {
+        "readiness_path": readiness_path,
+        "labels_path": labels_path,
+        "validation_end": date.fromisoformat(readiness["boundaries"]["validation_end"]),
+    }
+
+
+def run_materialization_batches(*, batches: int = 1, **kwargs) -> Path:
+    """Run a bounded number of checkpointed batches; stop on no progress."""
+    if not 1 <= batches <= 30:
+        raise ValueError("batches must be between 1 and 30")
+    path = kwargs["checkpoint_path"]
+    for index in range(batches):
+        before = path.read_bytes() if path.exists() else None
+        materialize_evidence_queue(**kwargs)
+        report = json.loads(path.read_text())
+        print(f"Batch {index + 1}/{batches}: {report['summary']}", flush=True)
+        if report["summary"]["pending"] == 0 or path.read_bytes() == before:
+            break
+    return path
+
+
 def _queue(readiness: dict[str, Any]) -> list[dict[str, str]]:
     rows = readiness.get("evidence_expansion_plan", {}).get("dates", [])
     seen = set()
@@ -96,6 +136,38 @@ def materialize_evidence_queue(
     else:
         manifest = _new_manifest(readiness_path, queue)
 
+    # Re-extract cached evidence on a parser upgrade, preserving original artifacts.
+    for key, previous in list(manifest["results"].items()):
+        if previous.get("status") not in {"eligible", "blocked"}:
+            continue
+        compact_path = Path(previous["compact_path"])
+        if sha256_file(compact_path) != previous["compact_sha256"]:
+            raise ValueError(f"Checkpoint compact was modified: {key}")
+        compact = json.loads(compact_path.read_text())
+        if compact.get("extractor_version") == EXTRACTOR_VERSION:
+            continue
+        source = Path(previous.get(
+            "evidence_path", str(compact_path.parent / "evidence_with_market.json")
+        ))
+        repaired_path = source.parent / EXTRACTOR_VERSION / "evidence_compact.json"
+        if not repaired_path.exists():
+            extract_file(source, output=repaired_path)
+        audit = json.loads(audit_file(repaired_path).read_text())
+        manifest.setdefault("repair_history", []).append({"sample_id": key, **previous})
+        manifest["results"][key] = {
+            **previous,
+            "evidence_path": str(source),
+            "compact_path": str(repaired_path),
+            "compact_sha256": sha256_file(repaired_path),
+            "status": "eligible" if audit["eligible_for_paid_prediction"] else "blocked",
+            "counts": audit["counts"], "blockers": audit["blockers"],
+            "warnings": audit["warnings"],
+        }
+        manifest["summary"] = _summary(manifest, queue)
+        write_json_atomic(checkpoint_path, manifest)
+        print(key, "cached evidence repaired:", manifest["results"][key]["status"], flush=True)
+    manifest["extractor_version"] = EXTRACTOR_VERSION
+
     pending = [
         row
         for row in queue
@@ -157,6 +229,7 @@ def materialize_evidence_queue(
                 **row,
                 "status": "eligible" if audit["eligible_for_paid_prediction"] else "blocked",
                 "compact_path": str(compact_path),
+                "evidence_path": str(evidence_path),
                 "compact_sha256": sha256_file(compact_path),
                 "counts": audit["counts"],
                 "blockers": audit["blockers"],

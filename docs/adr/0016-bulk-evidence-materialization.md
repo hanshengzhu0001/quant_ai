@@ -27,3 +27,26 @@ materializer does not invoke Gemini and does not launch training. A refreshed
 immutable readiness manifest must independently meet `1000/120/120` before any
 A100 allocation. Passing that numeric gate prepares only a five-class
 decision-only SFT baseline; it does not provide reasoning or citation supervision.
+
+## Earnings gaps and resumability repair
+
+The first 50-row batch accepted 48 rows and blocked NVDA on 2023-02-23/24:
+the latest earnings announcement preceded the next structured financial filing.
+Extractor v3.3 reads NVIDIA's explicitly labelled quarterly GAAP summary from
+the captured SEC earnings exhibit. It requires consistent fiscal-period headers,
+USD-million / per-share units, a delimited GAAP section and every required metric.
+Unsupported formats and incomplete/conflicting tables remain blocked. Availability
+uses the original SEC acceptance timestamp; subsequent financial filings cannot
+repair an earlier cutoff. EPS remains as reported, with no implicit split restatement.
+
+On resume, notebook 17 restores the original readiness path, labels and boundary
+from the checkpoint and verifies hashes. It no longer regenerates a conflicting
+readiness queue after a kernel restart. Cached old-version samples are re-extracted
+into version-specific subdirectories; original artifacts and checkpoint repair
+history are retained. This migration makes no external requests. Normal pending
+collection follows in bounded batches (default five batches of 50 attempts).
+
+A partially processed queue is reported as incomplete. Its pending count is
+distinct from a refreshed readiness expansion plan, and zero pending rows does
+not override the SFT coverage gate. Neither the original 48 accepted rows nor
+theoretical label capacity alone constitutes training readiness.

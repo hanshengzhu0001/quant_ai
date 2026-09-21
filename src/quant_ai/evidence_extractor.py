@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from quant_ai.evidence_builder import EvidenceBundle, EvidenceRecord
 from quant_ai.provenance import write_json_atomic
 
-EXTRACTOR_VERSION = "compact-evidence-v3.2"
+EXTRACTOR_VERSION = "compact-evidence-v3.3"
 NUMBER = r"([\d,]+(?:\.\d+)?)"
 MACRO_UNITS = {
     "CPIAUCSL": "index",
@@ -450,10 +450,29 @@ def compact_evidence(bundle: EvidenceBundle, source_sha256: str) -> CompactEvide
         if not financial_reports or latest_earnings.available_at > max(
             r.available_at for r in financial_reports
         ):
-            event_blockers.append(
-                "Earnings announcement postdates latest structured financial filing; "
-                "earnings-exhibit numerical extraction is required before paid inference"
-            )
+            from quant_ai.earnings_evidence import extract_nvda_earnings
+
+            extracted = []
+            for exhibit in bundle.records:
+                if (exhibit.source == "SEC EDGAR earnings exhibit"
+                        and exhibit.available_at == latest_earnings.available_at):
+                    try:
+                        candidate = extract_nvda_earnings(exhibit)
+                        if candidate:
+                            extracted.append(candidate)
+                    except (OSError, ValueError) as exc:
+                        event_blockers.append(f"Earnings numerical extraction failed: {exc}")
+            if extracted and all(
+                [(f.fact_id, f.value) for f in group]
+                == [(f.fact_id, f.value) for f in extracted[0]]
+                for group in extracted
+            ):
+                facts.extend(extracted[0])
+            else:
+                event_blockers.append(
+                    "Earnings announcement postdates latest structured financial filing; "
+                    "verified earnings-exhibit numerical extraction is required before inference"
+                )
         if not any(
             r.source == "SEC EDGAR earnings exhibit"
             and r.available_at == latest_earnings.available_at
