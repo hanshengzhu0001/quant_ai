@@ -23,8 +23,8 @@ responses are cached under `MyDrive/quant_ai/data/raw`; normalized bundles are
 written under `MyDrive/quant_ai/artifacts/evidence`. This stage makes no Gemini
 calls. The notebook then writes `evidence_compact.json`, containing deterministic
 Apple annual metrics, compact macro trends, document excerpts, and citations to
-the raw evidence IDs. Grounded prediction is the next milestone. Local-model
-SFT/GRPO is also pending.
+the raw evidence IDs. Decision-only SFT baselines have been run; full cited-reasoning
+SFT and GRPO remain pending.
 
 `notebooks/05_walkforward_study.ipynb` builds the free evaluation substrate:
 weekly decision dates, next-open/7-session labels, 15-session purge/embargo,
@@ -74,13 +74,14 @@ dates, so additional paid folds are paused pending an offline incremental-value
 audit. The final report cell now emits that anchor comparison without making
 Gemini requests.
 
-**Current next step: `notebooks/20_balanced_sequence_classifier.ipynb` on one Colab
-A100.** Notebook 19 confirmed that complete-answer scoring and greedy generation
-agree, while the v1 adapter predicts BUY for all 120 validation samples. Notebook 20
-uses a five-logit sequence-classification head, deterministic class balancing and
-validation macro-F1 checkpoint selection. Promotion also requires more than two
-predicted classes, balanced accuracy above the single-class level, and log loss below
-the empirical class prior. The consumed v1 test split is never loaded.
+**Current next step: `notebooks/21_learnability_optimization_audit.ipynb` on one
+Colab A100.** Notebook 20 removed the generative-label scoring asymmetry and predicts
+multiple classes, but still failed its validation promotion gate. Notebook 21 first
+audits manual versus returned cross-entropy, gradient-accumulation logging and the
+exact pooling token; it then evaluates the saved best checkpoint on train and
+validation, runs a 25-example memorization check, and compares market-only and frozen
+Qwen embedding probes. It does not automatically retrain or open the consumed test
+split. The reused validation split is development data, not independent evidence.
 
 `notebooks/14_repair_evidence_and_labels.ipynb` repairs the original AAPL evidence.
 Enter GitHub/SEC/FRED credentials, rebuild fold 3 as a data diagnostic, and inspect
@@ -206,5 +207,7 @@ quant-ai-build-evidence \
 - [x] period-aware annual SEC facts 与付费前 evidence coverage gate
 - [x] AAPL/MSFT/NVDA 六日期 issuer evidence pilot（6/6 eligible）
 - [x] 可恢复、共享 SEC/FRED/market cache 的批量 evidence materializer
-- [ ] decision-only SFT readiness gate（train/validation/test = 1000/120/120）
+- [x] decision-only SFT readiness gate（train/validation/test = 1000/120/120）
+- [x] decision-only SFT v1 与 balanced sequence-classifier v2 失败基线
+- [ ] notebook 21 loss/pooling、memorization 与 learnability audit
 - [ ] walk-forward 无泄漏回测

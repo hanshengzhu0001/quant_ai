@@ -567,7 +567,7 @@ Colab 风险包括 session 中断、磁盘不足、GPU 型号不保证和后台�
 5. 保存第一个可复查的 baseline artifact；
 6. 再进入 point-in-time 数据与回测实现。
 
-## 17. 当前执行状态（2026-09-21）
+## 17. 当前执行状态（2026-09-22）
 
 - decision-only SFT v1 已完成，但完整答案评分与 greedy generation 均在 validation
   上预测 120/120 个 `BUY`，确认类别坍缩；该结果保留为失败基线。
@@ -576,3 +576,8 @@ Colab 风险包括 session 中断、磁盘不足、GPU 型号不保证和后台�
 - v2 只用 validation 选择 checkpoint。只有类别覆盖、balanced accuracy、macro-F1
   和 log loss 同时通过 gate，才会冻结方法并采集新的未来 holdout。
 - 已使用的 v1 frozen test 不参与 v2 调参或 promotion。
+- notebook 20 的 v2 虽输出多个类别，但 balanced accuracy 与 log loss gate 未通过；
+  `20–38` 的日志 loss 在核对梯度累积归一化前不得直接解释为样本交叉熵。
+- notebook 21 固定诊断顺序为 loss/pooling → 25 样本拟合 → train/validation 差距 →
+  market-only 与 frozen-embedding probes → 后续实验分流。validation 继续作为开发集，
+  不得作为独立性能证明；本轮不读取 frozen test，也不自动启动重训。

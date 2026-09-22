@@ -31,7 +31,8 @@ ADR 记录已经接受的研究与工程决定。它们解释“为什么这样�
 | [0016](0016-bulk-evidence-materialization.md) | 三 issuer 批量证据采集与 SFT gate | Accepted | 1000/120/120 gate 已通过 |
 | [0017](0017-decision-only-sft-baseline.md) | 不可变五分类 QLoRA baseline 与冻结测试评估 | Accepted | v1 run 已完成并保存 |
 | [0018](0018-sft-scoring-and-collapse-audit.md) | 完整答案评分、mask/truncation 与类别塌缩诊断 | Accepted | audit 完成；确认 BUY collapse |
-| [0019](0019-balanced-sequence-classifier.md) | 平衡五分类 head 与 validation promotion gate | Accepted | A100 notebook 20；待运行 |
+| [0019](0019-balanced-sequence-classifier.md) | 平衡五分类 head 与 validation promotion gate | Accepted | v2 已运行；promotion gate 未通过 |
+| [0020](0020-learnability-optimization-audit.md) | 重训前核对 loss/pooling、拟合能力与可学习信号 | Accepted | notebook 21 已实现；待运行 |
 
 ## Innovation map
 
