@@ -93,7 +93,11 @@ def classifier_metrics(logits: Any, targets: Any) -> dict[str, Any]:
         {label: float(row[index]) for index, label in enumerate(DECISION_LABELS)}
         for row in probabilities
     ]
-    return classification_metrics(target_labels, probability_rows)
+    metrics = classification_metrics(target_labels, probability_rows)
+    # Slice diagnostics need the labels in exactly the order used to score logits.
+    # Keep this on the classifier wrapper rather than the generic metrics contract.
+    metrics["targets"] = target_labels
+    return metrics
 
 
 def validation_gate(

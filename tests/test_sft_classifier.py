@@ -29,6 +29,7 @@ def test_classifier_metrics_and_gate_for_perfect_predictions():
     metrics = classifier_metrics(logits, np.arange(5))
     gate = validation_gate(metrics, prior_log_loss=1.5, baseline_macro_f1=0.2)
     assert metrics["macro_f1"] == 1.0
+    assert metrics["targets"] == list(DECISION_LABELS)
     assert gate["passed"] is True
 
 
