@@ -30,3 +30,13 @@ beat the simple baselines on macro-F1, the next action is to repair the training
 objective or sampling using validation. Any improved method requires a new future
 holdout for its final performance claim because the original test outcome is now
 known.
+
+## Result
+
+All 1,000 training and 120 validation completions were retained without truncation.
+Legacy and complete-answer decisions disagreed on all 120 validation records. Exact
+complete-answer scoring matched greedy generation, and both predicted `BUY` for all
+120 records: balanced accuracy was 0.20 and macro-F1 was 0.106. The best early
+checkpoint was step 25; later checkpoints did not improve discrimination. The
+empirical training-class prior achieved lower validation log loss than the adapter.
+This confirms a real single-class collapse after correcting the scoring defect.

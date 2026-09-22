@@ -55,14 +55,16 @@ def evaluate_simple_baselines(
         DictVectorizer(sparse=True),
         StandardScaler(with_mean=False),
         LogisticRegression(
-            max_iter=2000,
+            max_iter=5000,
             class_weight="balanced",
-            solver="lbfgs",
+            solver="liblinear",
+            tol=1e-4,
             random_state=3407,
         ),
     )
     pipeline.fit([_features(row) for row in train_rows], train_targets)
     raw = pipeline.predict_proba([_features(row) for row in evaluation_rows])
+    fitted_classifier = pipeline[-1]
     classes = list(pipeline.classes_)
     numeric_probabilities = [
         {
@@ -85,4 +87,10 @@ def evaluate_simple_baselines(
             "Ticker, numeric compact-fact values, per-fact age, and calendar month; "
             "train split only."
         ),
+        "numeric_optimizer": {
+            "solver": fitted_classifier.solver,
+            "iterations_by_class": [int(value) for value in fitted_classifier.n_iter_],
+            "max_iter": fitted_classifier.max_iter,
+            "converged": bool((fitted_classifier.n_iter_ < fitted_classifier.max_iter).all()),
+        },
     }

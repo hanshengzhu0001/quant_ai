@@ -566,3 +566,13 @@ Colab 风险包括 session 中断、磁盘不足、GPU 型号不保证和后台�
 4. 跑通单 ticker smoke test；
 5. 保存第一个可复查的 baseline artifact；
 6. 再进入 point-in-time 数据与回测实现。
+
+## 17. 当前执行状态（2026-09-21）
+
+- decision-only SFT v1 已完成，但完整答案评分与 greedy generation 均在 validation
+  上预测 120/120 个 `BUY`，确认类别坍缩；该结果保留为失败基线。
+- notebook 20 改用五分类 sequence-classification head，使每个样本只有一个对称的
+  class target，并对训练集做固定 seed 的类别平衡。
+- v2 只用 validation 选择 checkpoint。只有类别覆盖、balanced accuracy、macro-F1
+  和 log loss 同时通过 gate，才会冻结方法并采集新的未来 holdout。
+- 已使用的 v1 frozen test 不参与 v2 调参或 promotion。

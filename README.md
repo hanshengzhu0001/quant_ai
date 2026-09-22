@@ -74,13 +74,13 @@ dates, so additional paid folds are paused pending an offline incremental-value
 audit. The final report cell now emits that anchor comparison without making
 Gemini requests.
 
-**Current next step: `notebooks/19_sft_scoring_audit.ipynb` on one Colab A100.**
-Notebook 18 completed the first decision-only QLoRA run and preserved its frozen-test
-result. Notebook 19 uses train/validation only to audit raw-label mean scoring against
-complete chat-answer likelihood and greedy generation, verify target masking and
-truncation, compare simple non-LLM baselines, and evaluate retained checkpoints. It
-writes a separate diagnostic recommendation before any retraining decision. The v1
-test result is not overwritten or reused for model selection.
+**Current next step: `notebooks/20_balanced_sequence_classifier.ipynb` on one Colab
+A100.** Notebook 19 confirmed that complete-answer scoring and greedy generation
+agree, while the v1 adapter predicts BUY for all 120 validation samples. Notebook 20
+uses a five-logit sequence-classification head, deterministic class balancing and
+validation macro-F1 checkpoint selection. Promotion also requires more than two
+predicted classes, balanced accuracy above the single-class level, and log loss below
+the empirical class prior. The consumed v1 test split is never loaded.
 
 `notebooks/14_repair_evidence_and_labels.ipynb` repairs the original AAPL evidence.
 Enter GitHub/SEC/FRED credentials, rebuild fold 3 as a data diagnostic, and inspect
