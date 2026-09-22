@@ -1,8 +1,14 @@
 from types import SimpleNamespace
 
+import pytest
 import torch
+from torch import nn
 
-from quant_ai.sft_runtime import completion_token_ids, tokenization_audit
+from quant_ai.sft_runtime import (
+    completion_token_ids,
+    score_decision_labels,
+    tokenization_audit,
+)
 
 
 class FakeTokenizer:
@@ -27,12 +33,32 @@ class FakeTokenizer:
         return [f"token-{value}" for value in values]
 
 
+class FakeModel(nn.Module):
+    def __init__(self):
+        super().__init__()
+        self.anchor = nn.Parameter(torch.zeros(1))
+
+    def forward(self, *, input_ids, attention_mask, logits_to_keep):
+        assert input_ids.ndim == 2
+        assert attention_mask.shape == input_ids.shape
+        logits = torch.zeros((1, logits_to_keep, 120), device=input_ids.device)
+        return SimpleNamespace(logits=logits)
+
+
 def test_complete_answer_includes_chat_end_marker():
     tokenizer = FakeTokenizer()
     prompt = [{"role": "user", "content": "facts"}]
     prompt_ids, continuation = completion_token_ids(tokenizer, prompt, "BUY")
     assert prompt_ids.tolist() == [1, 2, 3]
     assert continuation.tolist() == [13, 99]
+
+
+def test_complete_answer_scoring_accepts_one_dimensional_prompt():
+    result = score_decision_labels(
+        FakeModel(), FakeTokenizer(), [{"role": "user", "content": "facts"}]
+    )
+    assert set(result) == set(FakeTokenizer.labels)
+    assert sum(result.values()) == pytest.approx(1.0)
 
 
 def test_tokenization_audit_detects_completion_truncation():

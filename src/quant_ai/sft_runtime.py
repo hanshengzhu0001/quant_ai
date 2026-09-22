@@ -68,7 +68,7 @@ def _score_candidates(
         # The final input token predicts nothing we need. Omitting it means the
         # last N logits predict exactly the N candidate tokens. Qwen's
         # logits_to_keep avoids allocating [sequence, vocabulary] logits.
-        input_ids = torch.cat((prompt_ids[0], candidate[:-1])).unsqueeze(0)
+        input_ids = torch.cat((prompt_ids, candidate[:-1])).unsqueeze(0)
         attention_mask = torch.ones_like(input_ids)
         with torch.inference_mode():
             logits = model(
