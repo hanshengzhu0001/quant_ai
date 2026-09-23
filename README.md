@@ -2,6 +2,13 @@
 
 ## Research tracks and upstream parity
 
+Classifier follow-up: run `22_cached_head_controls.ipynb` on CPU, then
+`23_live_gradient_audit.ipynb` on one A100 to measure head/LoRA gradients,
+optimizer membership, actual updates and save/reload logit parity. Notebook 23
+uses five training examples and five optimizer steps on a disposable adapter copy.
+It does not establish a fix for failed memorization; its saved report identifies
+whether the live training and serialization mechanics work before another full run.
+
 `baseline.py` runs the pinned TradingAgents v0.3.1 graph. Our compact-evidence
 Gemini workflow is a separate extension; the Qwen decision-only SFT classifier is
 another experiment, not upstream TradingAgents training. The upstream five-tier
