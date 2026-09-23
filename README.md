@@ -74,8 +74,13 @@ dates, so additional paid folds are paused pending an offline incremental-value
 audit. The final report cell now emits that anchor comparison without making
 Gemini requests.
 
-**Current next step: `notebooks/21_learnability_optimization_audit.ipynb` on one
-Colab A100.** Notebook 20 removed the generative-label scoring asymmetry and predicts
+**Current next step: `notebooks/22_cached_head_controls.ipynb` on CPU or the existing
+runtime.** It reuses notebook 21's frozen embeddings, checks a 25-example FP32 head
+with measured gradients/parameter changes, and compares fixed weighted/unweighted
+linear probes. No new Qwen download or full fine-tuning is required. See
+[ADR-0021](docs/adr/0021-cached-head-controls.md) for the interpretation and next gate.
+
+Notebook 20 removed the generative-label scoring asymmetry and predicts
 multiple classes, but still failed its validation promotion gate. Notebook 21 first
 audits manual versus returned cross-entropy, gradient-accumulation logging and the
 exact pooling token; it then evaluates the saved best checkpoint on train and

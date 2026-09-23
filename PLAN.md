@@ -569,6 +569,11 @@ Colab 风险包括 session 中断、磁盘不足、GPU 型号不保证和后台�
 
 ## 17. 当前执行状态（2026-09-22）
 
+2026-09-23 更新：notebook 21 的 25 样本控制实验仅拟合到 32%；last-token probe
+macro-F1 约 0.269，但 log loss 1.800 仍差于先验。下一步运行 CPU notebook 22，
+复用缓存检查分类头拟合、梯度/参数更新及 balanced/unweighted 固定 probe 网格。
+分类改善和概率质量分开报告；之后才决定是否进入 live LoRA 梯度与保存加载核对。
+
 - decision-only SFT v1 已完成，但完整答案评分与 greedy generation 均在 validation
   上预测 120/120 个 `BUY`，确认类别坍缩；该结果保留为失败基线。
 - notebook 20 改用五分类 sequence-classification head，使每个样本只有一个对称的

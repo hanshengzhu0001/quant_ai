@@ -36,6 +36,9 @@ ADR 记录已经接受的研究与工程决定。它们解释“为什么这样�
 
 ## Innovation map
 
+Latest diagnostic decision: [0021 — Cached head controls](0021-cached-head-controls.md).
+Notebook 21 completed its first diagnostic run; notebook 22 reuses its embeddings on CPU.
+
 我们相对 TradingAgents v0.3.1 的主要研究增量是：
 
 1. 带 `available_at` 的历史证据账本和未来数据拒绝机制；
