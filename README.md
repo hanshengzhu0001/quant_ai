@@ -1,5 +1,19 @@
 # quant_ai
 
+## Research tracks and upstream parity
+
+`baseline.py` runs the pinned TradingAgents v0.3.1 graph. Our compact-evidence
+Gemini workflow is a separate extension; the Qwen decision-only SFT classifier is
+another experiment, not upstream TradingAgents training. The upstream five-tier
+ratings also differ from our forward-return training labels.
+
+The [source-level gap audit](docs/adr/0022-upstream-gap-audit.md) compares v0.3.1
+and current v0.5.0. Opt-in grounded protocol 5 now passes bull arguments to bear,
+earlier risk arguments to later speakers, and analyst reports to trader/risk.
+Existing protocols and notebooks keep their prior behavior. Historical sentiment,
+adaptive memory and portfolio-aware execution remain gaps. No paid runs are needed
+for these changes; notebook 22 remains the next CPU classifier diagnostic.
+
 ## Colab-only workflow (current)
 
 Use **notebooks/01_colab_gemini.ipynb** as the main entry point. Add

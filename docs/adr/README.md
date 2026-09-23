@@ -36,6 +36,9 @@ ADR 记录已经接受的研究与工程决定。它们解释“为什么这样�
 
 ## Innovation map
 
+Upstream comparison and opt-in protocol 5: [0022](0022-upstream-gap-audit.md).
+All novelty claims below are relative to the pinned v0.3.1, not current upstream.
+
 Latest diagnostic decision: [0021 — Cached head controls](0021-cached-head-controls.md).
 Notebook 21 completed its first diagnostic run; notebook 22 reuses its embeddings on CPU.
 

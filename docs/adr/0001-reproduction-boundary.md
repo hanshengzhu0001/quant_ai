@@ -29,9 +29,12 @@ TradingAgents 有可固定的公开源码；Trading-R1 的完整训练代码、�
 
 - “TradingAgents-style”不等于声称逐 token 或逐结果复现原论文。
 - Gemini 替代原配置中的模型属于 provider substitution，必须记录准确 model ID。
-- 五分类、SFT、DPO/ORPO、GRPO 属于后续方法再实现，不得回写成上游功能。
+- 上游 v0.3.1 已有 Buy/Overweight/Hold/Underweight/Sell 五档评级。本项目按前瞻收益
+  分位数生成的五分类训练目标、SFT、DPO/ORPO、GRPO 是独立实验，不能与这些评级混同。
 - citation grounding 和时间审计属于原创增强，论文写作中必须明确归属。
 
 ## Current status
 
-上游版本已固定，多角色顺序已复现。正式的逐项消融报告尚未生成。
+上游版本已固定，baseline runner 直接执行上游 graph。独立 grounded workflow
+仅保留角色框架；protocols 2–4 缺少跨发言的 debate history，不能称为完整拓扑复现。
+Protocol 5 已加入历史发言与 analyst context，详见 ADR-0022。正式消融尚未完成。

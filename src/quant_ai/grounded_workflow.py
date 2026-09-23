@@ -300,7 +300,10 @@ def run_tradingagents_style(
     existing_stages: dict[str, Any] | None = None,
     protocol_version: int = 2,
 ) -> tuple[dict[str, BaseModel], TradeDecision]:
-    """Run the paper's role sequence while enforcing compact-fact citations."""
+    """Run a compact-evidence extension, not the upstream LangGraph implementation.
+
+    Protocol 5 adds sequential debate context; prior protocols retain their prompts.
+    """
     known = {fact.fact_id for fact in bundle.facts}
     reports: dict[str, Any] = {}
     existing_stages = existing_stages or {}
@@ -343,11 +346,21 @@ def run_tradingagents_style(
 
     analyst_payload = _reports_payload(list(reports.values()))
     for stance in ("bull_researcher", "bear_researcher"):
+        debate_context = ""
+        if protocol_version >= 5:
+            prior = [reports[name] for name in ("bull_researcher",) if name in reports]
+            debate_context = (
+                " Debate history (only respond to arguments actually present): "
+                + _reports_payload(prior)
+                if prior else " You are opening the debate. No opponent has spoken; "
+                "present your own case without inventing an opposing statement."
+            )
         report = restore(stance, AgentReport) or generate(
             stance,
             f"Act as the TradingAgents {stance}. Challenge the opposing case and construct the "
             "strongest evidence-grounded argument from these analyst reports. Preserve exact "
-            f"fact_id citations; add no outside facts. Reports: {analyst_payload}",
+            f"fact_id citations; add no outside facts. Reports: {analyst_payload}"
+            + debate_context,
             AgentReport,
         )
         validate_citations(report, known)
@@ -371,7 +384,8 @@ def run_tradingagents_style(
         "trader",
         "Act as the TradingAgents trader. Propose a BUY, HOLD, or SELL plan for a 7-trading-day "
         "research horizon. Use only cited evidence and explicitly acknowledge missing sentiment. "
-        f"Research manager: {research_manager.model_dump_json()}",
+        f"Research manager: {research_manager.model_dump_json()}"
+        + (f" Analyst reports: {analyst_payload}" if protocol_version >= 5 else ""),
         TradeProposal,
     )
     validate_citations(trader, known)
@@ -384,7 +398,13 @@ def run_tradingagents_style(
         risk = restore(role, AgentReport) or generate(
             role,
             f"Act as the TradingAgents {role} analyst. Stress-test the trader plan, using only "
-            f"existing fact_id citations. Trader: {trader.model_dump_json()}",
+            f"existing fact_id citations. Trader: {trader.model_dump_json()}"
+            + (
+                f" Analyst reports: {analyst_payload}. Prior risk arguments: "
+                + _reports_payload(risk_reports)
+                + ". Address actual prior arguments; if empty, open with your own case."
+                if protocol_version >= 5 else ""
+            ),
             AgentReport,
         )
         validate_citations(risk, known)
@@ -530,6 +550,15 @@ def run_file(
             "created_at": datetime.now(timezone.utc).isoformat(),
             "model": model,
             "protocol_version": protocol_version,
+            "method_boundary": {
+                "kind": "original_extension",
+                "reference": "TradingAgents v0.3.1",
+                "executes_upstream_graph": False,
+                "sequential_debate_context": protocol_version >= 5,
+                "debate_passes": 1,
+                "sentiment": "explicit abstention; no historical social source",
+                "training": "none; provider inference only",
+            },
             "compact_sha256": compact_sha256,
             "stages": {},
             "usage": {"calls": [], "totals": {}},

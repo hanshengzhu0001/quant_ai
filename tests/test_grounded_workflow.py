@@ -51,11 +51,14 @@ def compact_bundle():
     )
 
 
-def test_workflow_preserves_roles_and_validates_every_stage() -> None:
+@pytest.mark.parametrize("protocol", [2, 5])
+def test_workflow_preserves_roles_and_validates_every_stage(protocol) -> None:
     calls = []
+    prompts = {}
 
     def fake_generate(role, prompt, schema):
         calls.append(role)
+        prompts[role] = prompt
         if schema is TradeDecision:
             return TradeDecision(
                 action="HOLD",
@@ -76,6 +79,17 @@ def test_workflow_preserves_roles_and_validates_every_stage() -> None:
                     evidence_fact_ids=["market.close.latest"],
                 ),
                 missing_data=["social sentiment"],
+                action_probabilities=ActionProbabilities(buy=0.2, hold=0.6, sell=0.2),
+                modality_contributions=[
+                    ModalityContribution(
+                        modality=name, direction="neutral", weight=1.0 if name == "market" else 0,
+                        rationale="Known price or abstention.",
+                        evidence_fact_ids=["market.close.latest"] if name == "market" else [],
+                    )
+                    for name in (
+                        "market", "fundamentals", "macro", "news", "regulatory", "sentiment",
+                    )
+                ],
             )
         if schema is TradeProposal:
             return TradeProposal(
@@ -102,7 +116,18 @@ def test_workflow_preserves_roles_and_validates_every_stage() -> None:
             ],
         )
 
-    reports, decision = run_tradingagents_style(compact_bundle(), fake_generate)
+    reports, decision = run_tradingagents_style(
+        compact_bundle(), fake_generate, protocol_version=protocol,
+    )
+    if protocol == 5:
+        assert "No opponent has spoken" in prompts["bull_researcher"]
+        assert '"role":"bull_researcher"' in prompts["bear_researcher"]
+        assert '"role":"market_analyst"' in prompts["trader"]
+        assert '"role":"aggressive_risk"' in prompts["conservative_risk"]
+        assert '"role":"conservative_risk"' in prompts["neutral_risk"]
+    else:
+        assert "Debate history" not in prompts["bear_researcher"]
+        assert "Prior risk arguments" not in prompts["neutral_risk"]
     assert decision.action.value == "HOLD"
     assert reports["sentiment_analyst"].claims == []
     assert calls == [
