@@ -36,6 +36,8 @@ ADR 记录已经接受的研究与工程决定。它们解释“为什么这样�
 
 ## Innovation map
 
+Controlled classifier optimization: [0024](0024-controlled-classifier-optimization.md).
+
 Live classifier mechanics audit: [0023](0023-live-gradient-audit.md), notebook 23.
 
 Upstream comparison and opt-in protocol 5: [0022](0022-upstream-gap-audit.md).

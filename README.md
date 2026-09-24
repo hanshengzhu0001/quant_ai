@@ -1,5 +1,11 @@
 # quant_ai
 
+**Next classifier diagnostic:** `notebooks/24_controlled_lr_diagnosis.ipynb`.
+It numerically verifies Trainer gradients/updates on CPU, then compares 2e-4 and
+2e-5 on the same 25 training examples from one saved initialization on A100.
+Both arms use explicit classification CE and non-reentrant checkpointing.
+Successful memorization is a fitting check, not evidence of trading performance.
+
 ## Research tracks and upstream parity
 
 Classifier follow-up: run `22_cached_head_controls.ipynb` on CPU, then
