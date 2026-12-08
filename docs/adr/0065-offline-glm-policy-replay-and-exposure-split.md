@@ -39,3 +39,17 @@ python -B -m quant_ai.desk_glm_policy plan
 COURSE_API_KEY=... python -B -m quant_ai.desk_glm_policy collect [--limit N]
 python -B -m quant_ai.desk_glm_policy evaluate
 ```
+
+## Result, 2026-12-08: drop the GLM arm under the registered rule
+
+All 1,023 packets were collected: 1,001 proposals and 22 schema failures, which fell back to equal weights. Report: `artifacts/model_desk/glm_policy_v1/report-903dbc355d41749b.json`.
+
+GLM matched the deterministic adaptive rule on 95% of holdout disagreement weeks (94% in pre_2024, 99% in from_2024). That exceeds the 90% drop threshold. Its timing minus adaptive was +0.04 pp in the holdout (CI −0.07 to +0.06 pp/yr), so it adds nothing measurable beyond the rule.
+
+| Period | GLM minus equal, timing | 95% CI, pp/yr | Net return: GLM / adaptive / equal |
+|---|---:|---:|---|
+| holdout_1994_2017 | +5.37 pp | −0.03 to +0.50 | 160.45% / 159.28% / 143.02% |
+| pre_2024 | −2.95 pp | −1.01 to −0.20 | 25.74% / 25.53% / 28.78% |
+| from_2024 | −2.43 pp | −1.69 to −0.26 | 13.50% / 13.37% / 14.84% |
+
+Decision: stop paying for GLM in this allocation slot. The deterministic adaptive rule is the replacement candidate. It wins on the clean holdout and loses on 2019–2026, so its own value is unresolved. Fixed 50% SPY beat every allocator on return in all periods, at a larger drawdown.
