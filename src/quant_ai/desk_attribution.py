@@ -61,14 +61,6 @@ def seal(day):
     ):
         raise ValueError("Invalid sealed decision clock")
     record = book["target_fractions_and_scores"]
-    glm_raw = (ROOT / "glm" / f"{day}.json").read_bytes()
-    glm = json.loads(glm_raw)
-    if (
-        glm["receipt_sha256"] != digest(raw)
-        or glm["next_open"] != execution
-        or not (pd.Timestamp(book["observed_at"]) <= pd.Timestamp(glm["finished"]) <= now)
-    ):
-        raise ValueError("GLM receipt mismatch")
     prices, source = load_snapshot()
     study = json.loads(STUDY.read_bytes())
     if source != study["snapshot"]:
@@ -87,7 +79,8 @@ def seal(day):
         equal=record["equal"],
         constant_tilt=0.6 * record["trend"] + 0.4 * record["pullback"],
         router=weight * record["trend"] + (1 - weight) * record["pullback"],
-        glm=glm["target_fraction"],
+        # ADR 0065: the GLM arm matched this deterministic rule on 95% of holdout weeks.
+        adaptive=record["adaptive"],
     )
     if not all(0 <= t <= 0.5 for t in targets.values()):
         raise ValueError("Unpermitted exposure")
@@ -104,10 +97,8 @@ def seal(day):
             targets=targets,
             router_trend_weight=weight,
             router_p_trend_wins=p,
-            glm_status=glm["status"],
             study_hash=digest(STUDY.read_bytes()),
             shadow_hash=digest(raw),
-            glm_hash=digest(glm_raw),
         ),
     )
     return out
@@ -213,11 +204,27 @@ def attribute(prices, targets, methods, *, dividends=None):
     return dict(initial_cash=CAPITAL, methods=summary, weekly=records)
 
 
+# ADR 0065: the fourth book continues as adaptive. Its only GLM seal (2026-12-04) equals
+# the adaptive target, which forward scoring checks against the sealed shadow receipt.
+RENAMED = {"glm": "adaptive"}
+FORWARD_METHODS = ["equal", "constant_tilt", "router", "adaptive"]
+
+
+def sealed_targets(s):
+    targets = dict(s["targets"])
+    if "glm" in targets:
+        shadow = json.loads((ROOT / "shadow" / f"{s['decision_date']}.json").read_bytes())
+        if targets["glm"] != shadow["target_fractions_and_scores"]["adaptive"]:
+            raise ValueError("GLM seal differs from adaptive; the book cannot be continued")
+        targets["adaptive"] = targets.pop("glm")
+    return targets
+
+
 def verify_posted_ledgers(result, prior):
     """A data revision must not rewrite a previously posted fill or cash balance."""
     for name, book in prior["methods"].items():
         posted = book["daily_ledger"]
-        current = result["methods"][name]["daily_ledger"][: len(posted)]
+        current = result["methods"][RENAMED.get(name, name)]["daily_ledger"][: len(posted)]
         if posted != current:
             raise ValueError(f"Previously posted {name} balances changed through {prior['as_of']}")
     for name, fingerprint in prior["decision_hashes"].items():
@@ -281,7 +288,7 @@ def main():
                     decision_date=s["decision_date"],
                     trend=s["trend"],
                     pullback=s["pullback"],
-                    **s["targets"],
+                    **sealed_targets(s),
                 )
                 for s in sealed
             ]
@@ -290,15 +297,16 @@ def main():
         issuer_path = ROOT / "observations" / (digest(issuer) + ".xlsx")
         persist(issuer_path, issuer)
         schedule = distribution_schedule(issuer, frame)
-        result = attribute(
-            frame, targets, ["equal", "constant_tilt", "router", "glm"], dividends=schedule
-        )
+        result = attribute(frame, targets, FORWARD_METHODS, dividends=schedule)
         for f, s in zip(files, sealed, strict=True):
             day = s["decision_date"]
             if f.stem != day or shadow_session(day, pd.Timestamp(s["sealed_at"])) != s["next_open"]:
                 raise ValueError("Invalid sealed execution clock")
             for folder in ("shadow", "glm"):
-                if digest((ROOT / folder / f.name).read_bytes()) != s[folder + "_hash"]:
+                if (
+                    folder + "_hash" in s
+                    and digest((ROOT / folder / f.name).read_bytes()) != s[folder + "_hash"]
+                ):
                     raise ValueError("Sealed source receipt changed")
         result.update(
             missing_decision_weeks=missing_weeks(frame.Date.iloc[0], last, targets.index, now),

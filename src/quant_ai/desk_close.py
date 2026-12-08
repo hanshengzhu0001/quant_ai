@@ -1,4 +1,4 @@
-"""Refresh sealed paper books and reconcile each day's GLM versus router P&L."""
+"""Refresh sealed paper books and reconcile each day's adaptive versus router P&L."""
 
 import io
 import json
@@ -44,10 +44,10 @@ def daily_comparison(score, bars):
             previous_nav = mark["nav"]
         by_method[name] = days
     comparisons = {}
-    for day, glm in by_method["glm"].items():
+    for day, book in by_method["adaptive"].items():
         router = by_method["router"][day]
         comparisons[day] = {
-            key: glm[key] - router[key]
+            key: book[key] - router[key]
             for key in (
                 "overnight_including_entitlements",
                 "open_to_close",
@@ -59,13 +59,13 @@ def daily_comparison(score, bars):
         }
     return dict(
         books=by_method,
-        glm_minus_router=comparisons,
-        glm_minus_router_exposure_split=exposure_legs(by_method, prices),
+        adaptive_minus_router=comparisons,
+        adaptive_minus_router_exposure_split=exposure_legs(by_method, prices),
     )
 
 
 def exposure_legs(by_method, prices):
-    """Cumulative GLM-minus-router market P&L split into static exposure and timing.
+    """Cumulative adaptive-minus-router market P&L split into static exposure and timing.
 
     With one instrument, any single day's difference is exactly share gap times the price
     move, so a daily "skill residual" is always zero. Skill can only show up over time as
@@ -73,12 +73,12 @@ def exposure_legs(by_method, prices):
     prior shares, then open to close on post-trade shares. Costs and entitlements are kept
     outside the split.
     """
-    days = sorted(by_method["glm"])
+    days = sorted(by_method["adaptive"])
     gaps, moves = [], []
     previous = None
     for day in days:
         bar = prices.loc[day]
-        gap = by_method["glm"][day]["shares"] - by_method["router"][day]["shares"]
+        gap = by_method["adaptive"][day]["shares"] - by_method["router"][day]["shares"]
         if previous is not None:
             prior_gap, prior_close = previous
             gaps.append(prior_gap * prior_close)
@@ -86,11 +86,11 @@ def exposure_legs(by_method, prices):
         gaps.append(gap * bar.Open)
         moves.append(bar.Close / bar.Open - 1)
         previous = (gap, bar.Close)
-    net = sum(by_method["glm"][d]["net_pnl"] - by_method["router"][d]["net_pnl"] for d in days)
+    net = sum(by_method["adaptive"][d]["net_pnl"] - by_method["router"][d]["net_pnl"] for d in days)
     split = exposure_split(gaps, moves)
     costs = sum(
-        by_method["glm"][d]["fee"]
-        + by_method["glm"][d]["slippage"]
+        by_method["adaptive"][d]["fee"]
+        + by_method["adaptive"][d]["slippage"]
         - by_method["router"][d]["fee"]
         - by_method["router"][d]["slippage"]
         for d in days
@@ -149,7 +149,7 @@ def main():
         pending=[
             r["decision_date"]
             for r in score["weekly"]
-            if r["method"] == "glm" and r["status"] == "pending"
+            if r["method"] == "adaptive" and r["status"] == "pending"
         ],
         missing_decision_weeks=score["missing_decision_weeks"],
     )
@@ -159,10 +159,10 @@ def main():
         output,
         "pending:",
         report["pending"],
-        "daily net GLM minus router:",
-        report["glm_minus_router"][day]["net_pnl"],
+        "daily net adaptive minus router:",
+        report["adaptive_minus_router"][day]["net_pnl"],
         "cumulative timing (exposure-neutral):",
-        report["glm_minus_router_exposure_split"]["timing"],
+        report["adaptive_minus_router_exposure_split"]["timing"],
     )
 
 

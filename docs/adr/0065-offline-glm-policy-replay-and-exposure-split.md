@@ -53,3 +53,7 @@ GLM matched the deterministic adaptive rule on 95% of holdout disagreement weeks
 | from_2024 | −2.43 pp | −1.69 to −0.26 | 13.50% / 13.37% / 14.84% |
 
 Decision: stop paying for GLM in this allocation slot. The deterministic adaptive rule is the replacement candidate. It wins on the clean holdout and loses on 2019–2026, so its own value is unresolved. Fixed 50% SPY beat every allocator on return in all periods, at a larger drawdown.
+
+### Applied 2026-12-08
+
+The fourth forward book is now `adaptive`. Starting with the next weekly seal, `desk_attribution seal` no longer requires a GLM receipt and seals `record["adaptive"]` from the shadow snapshot. The 2026-12-04 GLM seal (30%) equals that week's adaptive target. Forward scoring checks this against the sealed shadow receipt and carries the posted ledger forward unchanged under the new name. The daily report compares adaptive with router. `desk_manager` stays in the repository for audit but is no longer part of the weekly procedure.
