@@ -4,6 +4,7 @@ The active architecture is [0064 — Quant models and paper allocation](0064-qua
 
 ## Index
 
+- [ADR 0066 — Quick cross-sectional validation on a broad ETF universe](0066-cross-sectional-etf-validation.md)
 - [ADR 0065 — Replay the GLM allocation policy offline; score timing, not exposure](0065-offline-glm-policy-replay-and-exposure-split.md)
 - [ADR 0064 — Quant models, portfolio allocation and a prospective paper book](0064-quant-models-and-paper-allocation.md)
 - [ADR 0063 — Repair source quality and registered price coverage](0063-source-quality-transcript-clocks-and-full-price-catalog.md)
