@@ -330,7 +330,7 @@ def glm_reader(api_key):
     return generate
 
 
-def score(sample, limit, generate, workers=8):
+def score(sample, limit, generate, workers=8, retry_errors=False):
     import threading
     from concurrent.futures import ThreadPoolExecutor
 
@@ -342,7 +342,13 @@ def score(sample, limit, generate, workers=8):
     texts = load_texts()
     store_path = ROOT / "reads.jsonl"
     lines = store_path.read_text().splitlines() if store_path.exists() else []
-    seen = {json.loads(x)["transcriptid"] for x in lines}
+    records = [json.loads(x) for x in lines]
+    seen = {r["transcriptid"] for r in records}
+    if retry_errors:
+        # One uniform retry for every call that has only failed reads; outcomes are not used.
+        ok = {r["transcriptid"] for r in records if r["status"] == "ok"}
+        tries = pd.Series([r["transcriptid"] for r in records]).value_counts()
+        seen = ok | set(tries[tries >= 2].index)
     ids = [int(t) for t in todo.transcriptid if int(t) not in seen and int(t) in texts]
     ids = ids[:limit] if limit is not None else ids
     write = threading.Lock()
@@ -401,12 +407,13 @@ def evaluate():
     reads = [json.loads(x) for x in (ROOT / "reads.jsonl").read_text().splitlines()]
     ok = pd.DataFrame(
         [dict(transcriptid=r["transcriptid"], **r["read"]) for r in reads if r["status"] == "ok"]
-    )
+    ).drop_duplicates("transcriptid")
+    failed_ids = {r["transcriptid"] for r in reads} - set(ok.transcriptid)
     data = calls.merge(ok, on="transcriptid")
     report = dict(
         policy=POLICY,
         reads=len(reads),
-        errors=sum(r["status"] != "ok" for r in reads),
+        calls_without_read=len(failed_ids),
         samples={},
     )
     signal = "expected_relative_return_20d"
@@ -416,6 +423,9 @@ def evaluate():
         for h in HORIZONS:
             target = f"target_{h}"
             sub = part.dropna(subset=[target, signal])
+            if len(sub) < 30:
+                out[target] = dict(n=len(sub))
+                continue
             weeks = sub.d0.dt.to_period("W").astype(str).to_numpy()
             # Winsorize the target at 1%/99% within sample to limit single-name outliers.
             y = sub[target].clip(*sub[target].quantile([0.01, 0.99])).to_numpy()
@@ -457,6 +467,7 @@ def main():
     parser.add_argument("--sample", choices=["dev", "holdout"], default="dev")
     parser.add_argument("--limit", type=int)
     parser.add_argument("--workers", type=int, default=8)
+    parser.add_argument("--retry-errors", action="store_true")
     args = parser.parse_args()
     ROOT.mkdir(parents=True, exist_ok=True)
     if args.mode == "events":
@@ -484,7 +495,13 @@ def main():
         key = resolve_course_key()
         if not key:
             raise SystemExit("Set COURSE_API_KEY or the course config")
-        n = score(args.sample, args.limit, glm_reader(key), workers=args.workers)
+        n = score(
+            args.sample,
+            args.limit,
+            glm_reader(key),
+            workers=args.workers,
+            retry_errors=args.retry_errors,
+        )
         print("scored", n)
         return
     report = evaluate()
