@@ -1,65 +1,71 @@
-# Architecture Decision Records
+# Architecture decisions
 
-ADR 记录已经接受的研究与工程决定。它们解释“为什么这样做”，而
-`PLAN.md` 负责阶段安排，代码和 artifact 负责证明“实际做到了什么”。
+The active architecture is [0064 — Quant models and paper allocation](0064-quant-models-and-paper-allocation.md), with its GLM arm evaluated by [0065 — Offline GLM policy replay](0065-offline-glm-policy-replay-and-exposure-split.md). Earlier decisions document the research lineage.
 
-状态含义：
+## Index
 
-- `Accepted`：决定已接受；不代表所有实现都已完成。
-- `Superseded`：已被后续 ADR 替代。
-- `Deferred`：有价值，但不进入当前主线。
-
-## Decision index
-
-| ADR | 决定 | 状态 | 当前实现 |
-|---|---|---|---|
-| [0001](0001-reproduction-boundary.md) | 区分源码复现、方法再实现和原创增强 | Accepted | 部分完成 |
-| [0002](0002-colab-package-artifact-architecture.md) | Colab + Python package + Drive artifact 架构 | Accepted | 已实现 |
-| [0003](0003-point-in-time-evidence.md) | point-in-time evidence ledger 和 compact facts | Accepted | AAPL 单日期已实现 |
-| [0004](0004-grounded-multi-agent-workflow.md) | 保留 TradingAgents 拓扑并增加 grounding | Accepted | baseline 已实现 |
-| [0005](0005-prediction-and-evaluation-protocol.md) | 固定 7 日、次日开盘、walk-forward 评分 | Accepted | scaffold 已实现 |
-| [0006](0006-training-curriculum-and-rewards.md) | 结构→引用→决策课程与可分解奖励 | Accepted | 尚未训练 |
-| [0007](0007-adaptive-routing-and-deployment.md) | 自适应 agent 路由与单 A100 部署边界 | Accepted | 尚未实现 |
-| [0008](0008-experiment-governance.md) | 预注册消融、成本门和停止条件 | Accepted | 部分实现 |
-| [0009](0009-controlled-paid-walkforward.md) | 单日期付费 replay、恢复、费用与 legacy 规则 | Accepted | runner 已实现 |
-| [0010](0010-action-exposure-and-decision-audit.md) | 动作/暴露一致性与 decision support audit | Accepted | protocol v2 已实现 |
-| [0011](0011-protocol-v3-calibrated-decision.md) | 概率决策、趋势锚与证据新鲜度 | Accepted | 首个 prospective prediction 完成；归因不完整 |
-| [0012](0012-protocol-v4-complete-attribution.md) | 六模态完整归因 contract | Accepted | fold 3 完成；付费扩展暂停 |
-| [0013](0013-quarterly-evidence-and-forward-labels.md) | 季度证据更新与无泄漏五分类目标 | Accepted | CPU notebook 14；待 Colab replay 验证 |
-| [0014](0014-immutable-training-readiness.md) | 不可变 evidence/label 数据集与训练 gate | Accepted | CPU notebook 15 |
-| [0015](0015-issuer-evidence-pilot.md) | 六日期 issuer 试采集与独立诊断 | Accepted | 6/6 eligible；SPY 明确排除 |
-| [0016](0016-bulk-evidence-materialization.md) | 三 issuer 批量证据采集与 SFT gate | Accepted | 1000/120/120 gate 已通过 |
-| [0017](0017-decision-only-sft-baseline.md) | 不可变五分类 QLoRA baseline 与冻结测试评估 | Accepted | v1 run 已完成并保存 |
-| [0018](0018-sft-scoring-and-collapse-audit.md) | 完整答案评分、mask/truncation 与类别塌缩诊断 | Accepted | audit 完成；确认 BUY collapse |
-| [0019](0019-balanced-sequence-classifier.md) | 平衡五分类 head 与 validation promotion gate | Accepted | v2 已运行；promotion gate 未通过 |
-| [0020](0020-learnability-optimization-audit.md) | 重训前核对 loss/pooling、拟合能力与可学习信号 | Accepted | notebook 21 已实现；待运行 |
-
-## Innovation map
-
-Controlled classifier optimization: [0024](0024-controlled-classifier-optimization.md).
-
-Live classifier mechanics audit: [0023](0023-live-gradient-audit.md), notebook 23.
-
-Upstream comparison and opt-in protocol 5: [0022](0022-upstream-gap-audit.md).
-All novelty claims below are relative to the pinned v0.3.1, not current upstream.
-
-Latest diagnostic decision: [0021 — Cached head controls](0021-cached-head-controls.md).
-Notebook 21 completed its first diagnostic run; notebook 22 reuses its embeddings on CPU.
-
-我们相对 TradingAgents v0.3.1 的主要研究增量是：
-
-1. 带 `available_at` 的历史证据账本和未来数据拒绝机制；
-2. raw evidence → 20–40 条 deterministic compact facts；
-3. 每个 claim 的强制引用、反证、缺失信息和 abstention；
-4. evidence、decision、execution、label 四个时间的严格隔离；
-5. 波动率/成本感知标签、固定 horizon 和置信度校准；
-6. purge/embargo walk-forward 与推理/投资/系统联合指标；
-7. decision-conditioned rationale synthesis，而非保存隐藏 CoT；
-8. Structure → Claims → Decision 的课程式 SFT/DPO/GRPO；
-9. 可分解且可复算的结构、证据、决策、风险和成本奖励；
-10. 根据冲突、缺失和不确定性动态选择 agent/辩论深度；
-11. 以性能—成本 Pareto 为目标的模型路由和缓存；
-12. 将 REAM/量化定义为部署实验，不把压缩收益冒充交易 alpha。
-
-任何新增创新必须说明相对于哪个冻结基线、使用哪个 test fold、增加了多少
-API/GPU 成本，并更新这里或新增 ADR。
+- [ADR 0065 — Replay the GLM allocation policy offline; score timing, not exposure](0065-offline-glm-policy-replay-and-exposure-split.md)
+- [ADR 0064 — Quant models, portfolio allocation and a prospective paper book](0064-quant-models-and-paper-allocation.md)
+- [ADR 0063 — Repair source quality and registered price coverage](0063-source-quality-transcript-clocks-and-full-price-catalog.md)
+- [ADR 0062 — Audit information timing before adding more market windows](0062-data-sufficiency-research-and-source-text-pilot.md)
+- [ADR 0061 — Execute sealed learned position sizes on a supported cash ledger](0061-learned-position-cash-replay.md)
+- [ADR 0060 — Keep profit as the objective; separate policy learning and evidence SFT](0060-profit-objective-learning-and-sft-roadmap.md)
+- [ADR 0059 — Correct chronological market errors with event information](0059-chronological-event-residual-correction.md)
+- [ADR 0058 — Test window relevance without selecting past winners](0058-event-window-selection-and-readiness.md)
+- [ADR 0057 — Diagnose training population before another model version](0057-training-population-and-learnability-diagnosis.md)
+- [ADR 0056 — Restore reaction structure and model return uncertainty](0056-reaction-structure-and-return-uncertainty.md)
+- [ADR 0055 — Matched frozen, expanding and rolling retraining comparison](0055-matched-retraining-policy-comparison.md)
+- [ADR 0054 — Improve financial inputs and compare robust return methods](0054-bounded-method-and-financial-innovation-study.md)
+- [ADR 0053 — Objective-aligned event training release](0053-objective-aligned-event-training-release.md)
+- [ADR 0052: Training-only bias, beta and business-group calibration](0052-training-only-transfer-bias-calibration.md)
+- [ADR 0051: Historical confirmation fails; repair data without promoting SFT](0051-fixed-ridge-historical-confirmation-and-source-repair.md)
+- [ADR 0050: Source-level data completion contract and announcement-clock evidence](0050-data-readiness-contract-and-announcement-clock-research.md)
+- [ADR 0049: Full event accounting, weekly forecasts and a robust research baseline](0049-full-event-consensus-and-robust-research-baseline.md)
+- [ADR 0048: Event-time consensus can serve post-announcement decisions](0048-event-time-consensus-instead-of-preannouncement-only.md)
+- [ADR 0047: Announcement innovations, matched ablations and consensus boundary](0047-announcement-innovation-and-consensus-boundary.md)
+- [ADR 0046: Issuer-held-out relative-return transportability](0046-issuer-heldout-relative-return-study.md)
+- [ADR0045 — 成熟/未成熟历史事件分离与相同市场暴露对照](0045-partial-history-and-matched-market-benchmarks.md)
+- [ADR0044 — 历史现金公司行动、执行假设和样本外统计](0044-cash-actions-execution-and-historical-statistics.md)
+- [ADR0043 — 样本外可以是历史数据，不要求等待日历未来](0043-historical-holdout-not-calendar-future.md)
+- [ADR0042 — 盈利稳定性压力测试与不可补录的前向影子记录](0042-profit-stability-and-forward-shadow.md)
+- [ADR0041 — 训练期选模、独立残差校准与成本后事件回放](0041-training-only-selection-and-costed-event-replay.md)
+- [ADR0040 — 公告后完整session、延后执行与反应证据](0040-post-event-reaction-clock-and-target.md)
+- [ADR0039 — 新公司事件扩展、预期核对及时间外复核](0039-new-issuer-event-expansion-and-timeout.md)
+- [ADR0038 — 扩展事件历史、修复指引覆盖并限制外推](0038-event-history-coverage-and-robustness.md)
+- [ADR0037 — 25-event 盘前Ex99数据pilot及收益模型](0037-preopen-ex99-event-return-pilot.md)
+- [ADR0036 — 文献驱动的事件信息pilot与时钟修订](0036-event-information-literature-pivot.md)
+- [ADR 0035 — 固定 M/F/E 连续收益对照与停止决定](0035-frozen-continuous-return-study.md)
+- [ADR 0034 — Raw SEC 同比变化、事件时钟与连续收益 panel v1](0034-financial-events-continuous-panel.md)
+- [ADR 0033 — Evidence-first return research；暂停直接决策 SFT](0033-evidence-first-return-research.md)
+- [ADR 0032: Paired cross-ticker fundamental increment](0032-cross-ticker-paired-signal.md)
+- [ADR 0031: Stop prompt iteration and diagnose fixed-target signal](0031-fixed-target-signal-audit.md)
+- [ADR 0030 — Repair source lineage and claim structure before more inference](0030-repaired-evidence-and-linked-claims.md)
+- [ADR 0029 — Diagnose anchor dominance before changing provider](0029-replay-diagnosis-and-provider-ablation.md)
+- [ADR 0028 — Fixed seven-session execution and isolated environment](0028-fixed-seven-session-execution.md)
+- [ADR 0027: Offline daily long-only accounting](0027-daily-long-only-accounting.md)
+- [ADR-0026: Backtest checks before further inference or training](0026-backtest-contract-and-cleanup.md)
+- [ADR-0025: Penn course GLM inference and bounded research strategy](0025-course-glm-provider.md)
+- [ADR-0024: Numerical loss normalization and one-factor LR comparison](0024-controlled-classifier-optimization.md)
+- [ADR-0023: Measure the live adapter update path](0023-live-gradient-audit.md)
+- [ADR-0022: Upstream comparison and versioned information-flow repair](0022-upstream-gap-audit.md)
+- [ADR-0021: Cached head controls after failed mini-overfit](0021-cached-head-controls.md)
+- [ADR-0020: Learnability and optimization audit before retraining](0020-learnability-optimization-audit.md)
+- [ADR-0019: Balanced five-class sequence-classification baseline](0019-balanced-sequence-classifier.md)
+- [ADR-0018: Audit complete-answer scoring before retraining](0018-sft-scoring-and-collapse-audit.md)
+- [ADR-0017: Immutable decision-only QLoRA baseline](0017-decision-only-sft-baseline.md)
+- [ADR-0016: Bounded bulk evidence materialization for SFT readiness](0016-bulk-evidence-materialization.md)
+- [ADR-0015: Bounded issuer evidence pilot](0015-issuer-evidence-pilot.md)
+- [ADR-0014: Immutable training-readiness dataset](0014-immutable-training-readiness.md)
+- [ADR-0013: Quarterly evidence refresh and forward learning targets](0013-quarterly-evidence-and-forward-labels.md)
+- [ADR-0012：Protocol v4 完整模态归因](0012-protocol-v4-complete-attribution.md)
+- [ADR-0011：Protocol v3 概率决策与趋势锚](0011-protocol-v3-calibrated-decision.md)
+- [ADR-0010：动作、目标暴露与决策支持审计](0010-action-exposure-and-decision-audit.md)
+- [ADR-0009：受控付费 walk-forward 执行协议](0009-controlled-paid-walkforward.md)
+- [ADR-0008：实验治理、消融和停止条件](0008-experiment-governance.md)
+- [ADR-0007：自适应 agent 路由、成本控制与单 A100 边界](0007-adaptive-routing-and-deployment.md)
+- [ADR-0006：可验证的课程训练与奖励](0006-training-curriculum-and-rewards.md)
+- [ADR-0005：预测、执行、标签和 walk-forward 协议](0005-prediction-and-evaluation-protocol.md)
+- [ADR-0004：保留多智能体拓扑，增加共享证据与可验证输出](0004-grounded-multi-agent-workflow.md)
+- [ADR-0003：Point-in-time evidence ledger](0003-point-in-time-evidence.md)
+- [ADR-0002：Colab、package 与 artifact 的职责分离](0002-colab-package-artifact-architecture.md)
+- [ADR-0001：复现、方法再实现与原创增强的边界](0001-reproduction-boundary.md)

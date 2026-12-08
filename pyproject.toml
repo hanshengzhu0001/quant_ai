@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "quant-ai-research"
 version = "0.1.0"
-description = "Leakage-aware TradingAgents reproduction and research harness"
+description = "Quantitative model portfolios, allocation research and paper trading"
 requires-python = ">=3.10"
 dependencies = [
   "pandas>=2.2",
@@ -19,6 +19,14 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+research = [
+  "openpyxl>=3.1,<4",
+  "catboost==1.2.8",
+  "beautifulsoup4>=4.12,<5",
+  "lxml>=5,<7",
+  "exchange-calendars>=4.13,<5",
+  "scikit-learn>=1.5,<2",
+]
 dev = [
   "pytest>=8.0",
   "ruff>=0.15",
@@ -37,6 +45,7 @@ train = [
 ]
 
 [project.scripts]
+quant-ai-model-desk = "quant_ai.model_desk:main"
 quant-ai-baseline = "quant_ai.baseline:main"
 quant-ai-audit = "quant_ai.audit:main"
 quant-ai-ground = "quant_ai.grounding:main"
@@ -53,6 +62,9 @@ quant-ai-batch-report = "quant_ai.batch_report:main"
 quant-ai-trading-r1-labels = "quant_ai.trading_r1_labels:main"
 quant-ai-build-training-dataset = "quant_ai.training_dataset:main"
 quant-ai-materialize-evidence = "quant_ai.evidence_materializer:main"
+quant-ai-build-return-panel = "quant_ai.return_panel:main"
+quant-ai-return-study = "quant_ai.return_study:main"
+quant-ai-event-pilot = "quant_ai.event_pilot:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
