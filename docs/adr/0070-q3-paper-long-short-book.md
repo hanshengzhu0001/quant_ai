@@ -85,3 +85,23 @@ All 1,403 calls were read. 31 failed reads got one retry. 1,294 calls with compl
 - Further prompt iteration on Q3 data is ruled out, because Q3 is now a seen sample. Any v3 reader needs a new registration with development on Q3 and a holdout on Q4-2026.
 
 Report: `artifacts/call_study/v1/report-q3-early-10ebc1272bcc.json`.
+
+## Addendum: why 2026 Q3 failed (post-hoc, 2026-12-09)
+
+This analysis comes after the result. It does not change any registered verdict. Data: 1,300 calls with complete 20-day targets.
+
+1. **The signal was flat overall, and the overall number hides two halves.**
+   - Within-week IC was 0.002, made of October −0.17 and November +0.18.
+   - Apr–Aug had the same kind of month (June −0.18) and still came out at 0.06 overall.
+   - Single-month swings of ±0.17 are normal here. A six-week season is too short to average them out.
+2. **Small error bars.** The minimum detectable IC for n = 1,300 is about 2.8/√n ≈ 0.08. An IC near the expected 0.06 could not be seen here. The Q3 result sits about 1.5 standard errors below it and is consistent with noise as well as with decay.
+3. **Large caps reversed.**
+   - Small and mid caps: IC +0.09 in Q3 (Apr–Aug: +0.11).
+   - Large caps: IC −0.08 in Q3 (Apr–Aug: +0.05).
+   - The signal is concentrated where analysts cover least, and large caps are the least reliable part.
+4. **Market regime.** SPY fell 5% during the window, against +11.7% in Apr–Aug. Every side had a positive mean abnormal return: long +3.5%, neutral +5.4%, short +2.6%. That is a broad rebound relative to SPY. Among calls with a negative reaction, the signal still worked (IC 0.07). Among calls with a positive reaction, it failed (−0.05).
+5. **The old book made it worse.** The rebalanced book lost −5.8% net. The repaired book (ADR 0073) on the same calls makes +1.3% net, Sharpe 0.45, though its realized beta was 0.31.
+
+**Conclusion:** mostly a too-short window with one bad month, concentrated in large caps, plus the old book design. There is no clear evidence of decay.
+
+**Hypothesis for later, not adopted:** excluding large caps may strengthen the signal. It has to be registered and tested on new data; it does not change ADR 0075.

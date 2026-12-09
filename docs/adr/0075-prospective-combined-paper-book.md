@@ -14,7 +14,7 @@ ADRs 0069–0074 show the call signal is real across three samples. They cannot 
   - It never prints returns, IC or P&L.
 - **Signal and book:** frozen v2 `outperform_probability` with ADR 0070 thresholds (changed by ADR 0076 before any window call existed; was v3); `call_overlay.event_book` with 200 slots, the ex-ante beta hedge, d0-close entry and tiered costs. All of this is identical to ADRs 0073 and 0074.
 - **Factor score:** the last stored CRSP month. Refresh it once the 2026 CRSP and Compustat annual update lands, before evaluation, without looking at returns.
-- **Evaluation:** once, after the last event's 20-day target is complete (about early May 2027): `call_overlay evaluate --sample live`.
+- **Evaluation:** once, after the last event's 20-day target is complete (about early May 2027): `python -m quant_ai.call_overlay evaluate-v2 --sample live` (`evaluate_v2_book`: v2 signal test with factor, SUE and reaction controls, plus the 20-day book and its stress cases; switched from the v3 `evaluate` on 2026-12-09, before any window call existed).
 - **Power:** at IC 0.064, about 1,900 events are needed. A full season gives about 3,000.
 
 ## Pass (both required)

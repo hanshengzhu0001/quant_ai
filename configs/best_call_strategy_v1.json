@@ -1,0 +1,33 @@
+{
+  "name": "best_call_strategy_v1",
+  "frozen": "2026-12-09",
+  "status": "best result so far; capital decision waits on ADR 0075",
+  "signal": {
+    "reader": "v2 prompt (ADR 0069), GLM via course proxy, read stored in artifacts/call_study/v1/reads-v2.jsonl",
+    "feature": "outperform_probability",
+    "long_if_at_least": 57,
+    "short_if_at_most": 53,
+    "source": "ADR 0070 thresholds, from read distribution only"
+  },
+  "book": {
+    "code": "quant_ai.call_overlay.event_book",
+    "slots": 200,
+    "weight_per_event": "1/200, fixed, no rebalancing",
+    "entry": "d0 close if call before prior close or before 14:00 ET on d0, else next close",
+    "hold_days": 20,
+    "hedge": "daily SPY hedge at ex-ante beta (CRSP, last stored month)",
+    "costs_bp_per_side": {"large": 5, "other": 10},
+    "borrow_per_year": 0.01
+  },
+  "evaluation_entry_point": "python -m quant_ai.call_overlay evaluate-v2 --sample <sample>",
+  "evidence": {
+    "ADR_0069_signal_2026_Apr_Aug": {"ic": 0.080, "t": 3.43},
+    "ADR_0076_book_2026_Apr_Aug": {"net_pct": 4.07, "sharpe": 1.09, "double_cost_net_pct": 2.81, "next_day_net_pct": 2.51},
+    "2026_Q3_post_hoc": {"ic": 0.008, "book_net_pct": 1.27, "sharpe": 0.45, "note": "post-hoc; see ADR 0070 addendum"}
+  },
+  "rejected": {
+    "v3_composite": "no better than v2 out of sample (ADR 0074: net +2.3%)",
+    "hold_60_days": "Sharpe 0.47, beta 0.16, drawdown -15% (ADR 0076)",
+    "rebalanced_book": "ADR 0070/0071: costs and hedging lost money"
+  }
+}

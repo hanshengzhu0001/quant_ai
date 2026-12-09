@@ -173,15 +173,15 @@ def evaluate(sample):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=["scores", "evaluate"])
+    parser.add_argument("mode", choices=["scores", "evaluate", "evaluate-v2"])
     parser.add_argument("--sample", default="h1_25")
     args = parser.parse_args()
     if args.mode == "scores":
         print(len(export_scores()), "rows")
         return
-    report = evaluate(args.sample)
+    report = evaluate_v2_book(args.sample) if args.mode == "evaluate-v2" else evaluate(args.sample)
     raw = (json.dumps(report, indent=2, allow_nan=False) + "\n").encode()
-    out = ROOT / f"report-overlay-{args.sample}-{hashlib.sha256(raw).hexdigest()[:12]}.json"
+    out = ROOT / f"report-{args.mode}-{args.sample}-{hashlib.sha256(raw).hexdigest()[:12]}.json"
     persist(out, raw)
     print(json.dumps(report, indent=2))
     print(out)
@@ -205,6 +205,10 @@ def evaluate_v2_book(sample="h26"):
     events["side"] = q3.sides(events.p)
     out = dict(sample=sample, events_read=len(events), long=int((events.side == 1).sum()),
                short=int((events.side == -1).sum()))
+    data = events.assign(call=events.p).dropna(subset=["target_20", "reaction", "factor_score"])
+    if len(data) > 50:  # ADR 0075 signal test: factor, SUE and reaction controls
+        out["primary"] = partial_test(data.dropna(subset=["sue"]), ["factor_score", "sue", "reaction"])
+        out["without_sue"] = partial_test(data, ["factor_score", "reaction"])
     for hold in (20, 60):
         pos = pd.Series(np.arange(len(daily.index)), index=daily.index)
         done = events[events.d0.map(pos) + 1 + hold <= len(daily.index) - 1]
