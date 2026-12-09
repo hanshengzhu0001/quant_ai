@@ -59,3 +59,7 @@ The development sample probably lies inside GLM's pretraining, so anonymization 
   - Earlier pilot files are kept as `reads-pilot-*.jsonl`.
 - **Leakage limit.** Anonymization cannot remove product names. One development rationale cited a product that identifies the company. The decisive test is therefore the 2026 holdout.
 - **Cache.** Anonymized text is cached locally in `texts.jsonl`. Capital IQ content is licensed and stays out of git (`artifacts/` is ignored).
+
+## Superseded, 2026-12-08
+
+v1 was stopped before any holdout read and replaced by [ADR 0069](0069-call-reader-v2-clean-development.md), which uses post-horizon samples and a calibrated probability output. Its 2024–25 reads appear to be inflated by model memory: see the memory comparison in ADR 0069.

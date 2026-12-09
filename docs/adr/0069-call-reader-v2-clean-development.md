@@ -26,3 +26,37 @@ No holdout call was read by v1. v1 was stopped and its reads are kept as `reads.
 - **Also required:** in the regression on signal, SUE and reaction (all as within-week percentiles), the signal coefficient has week-clustered t ≥ 2 and the same sign as in development.
 - **Power:** at 2,663 calls the minimum detectable IC (5% two-sided, 80% power) is about 0.054. A true edge smaller than that is likely to be missed. "Not live" therefore means "no edge of at least about 0.05 IC", not "no edge at all".
 - **Reported, not decisive:** tercile mean targets, the 60-day target and the distribution of probabilities.
+
+## Result, 2026-12-08
+
+**Verdict: the holdout passes all three registered conditions. The call reader is live at roughly 0.08 rank IC on a 20-session horizon.**
+
+| | Memory reference 2024–25 | Development 2026 Q1 | Holdout 2026 Apr–Aug |
+|---|---|---|---|
+| Calls evaluated | 394 / 400 | 1,361 / 1,390 | 2,627 / 2,663 |
+| Weeks | 51 | 13 | 20 |
+| Minimum detectable IC | 0.141 | 0.076 | 0.055 |
+| Rank IC | 0.147 | 0.049 | **0.080** |
+| Permutation p, one-sided | 0.002 | 0.026 | **0.0002** |
+| Signal t, clustered, with SUE and reaction | 3.07 | 1.75 | **3.43** |
+| IC after SUE | 0.114 | 0.055 | 0.069 |
+| High minus low tercile, 20-day relative | +2.87 pp | +1.76 pp | +2.35 pp |
+| Mean probability; share in 40–60 | 52.6; 90% | 53.5; 95% | 54.4; 93% |
+
+- **Registered test:** permutation p = 0.0002 < 0.05; controlled t = 3.43 ≥ 2; positive sign, matching development. **Pass.**
+- **Memorization:** the pre-horizon IC (0.147) is about three times the clean development IC (0.049). Pre-horizon LLM results, including v1's 0.10, are not evidence. Only post-horizon samples count.
+- **Calibration** fixed the v1 optimism: means are 52–54 and the signal is used only as a within-week rank.
+- **Incremental value:** SUE is insignificant in the holdout regression (t = 1.02). The signal is not a restatement of the earnings surprise.
+
+### Deviations to disclose
+
+- **Proxy outages** halted holdout scoring twice. Scoring resumed with the frozen prompt, skipping completed reads; 36 failed reads were retried once, uniformly. 36 calls remain unread or without targets.
+- **Partial look.** After the first outage, the evaluation was run once on 258 holdout calls (5 weeks; IC 0.217, t 2.66) before the shortfall was noticed. Nothing was changed as a result, and the prompt and test stayed frozen. The full-sample evaluation above is the registered one.
+
+### Limits
+
+- **No trading result is claimed yet.** No costs, capacity or portfolio construction have been tested, and the high and low terciles both have negative mean targets against SPY in the holdout. The edge is relative, so a tradeable version must be long-short or market-hedged.
+- **This is one holdout of 20 weeks from one model version.** A GLM update changes the reader and requires re-validation.
+- **Next:** a pre-registered paper long-short on the 2026 Q3 season (calls from October 2026), with costs, before any capital.
+
+Report: `artifacts/call_study/v1/report-v2-holdout-754bd52823a0.json`.
