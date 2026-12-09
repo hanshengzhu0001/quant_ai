@@ -4,7 +4,7 @@ The active architecture is [0064 — Quant models and paper allocation](0064-qua
 
 ## Index
 
-- [ADR 0070 — Q3-2026 paper long-short book on the frozen call reader, with costs](0070-q3-paper-long-short-book.md)
+- [ADR 0070 — Q3-2026 paper long-short book on the frozen call reader, with costs (early cut failed)](0070-q3-paper-long-short-book.md)
 - [ADR 0069 — Call reader v2: clean development, de-biased signal, registered power (holdout passed, IC 0.08)](0069-call-reader-v2-clean-development.md)
 - [ADR 0068 — Earnings-call text read by an LLM (superseded by 0069)](0068-earnings-call-llm-signal.md)
 - [ADR 0067 — Cross-sectional US stock study on CRSP](0067-crsp-cross-sectional-stock-study.md)
