@@ -39,6 +39,8 @@ def build(season=SEASON, tag="q3", sue_window=("2026-09-20", "2026-12-05")):
     start = (pd.Timestamp(season[0]) - pd.Timedelta(days=6)).date()
     sql = CALLS_SQL.replace("'2024-06-25'", f"'{start}'").replace("'2026-08-15'", f"'{season[1]}'")
     calls = db.raw_sql(sql, date_cols=["call_date"]).drop_duplicates("keydevid").copy()
+    if calls.empty:  # ADR 0075: WRDS transcripts lag; nothing in the window yet
+        raise SystemExit(f"no transcripts on WRDS for {season[0]}..{season[1]} yet")
     calls["permno"] = calls.permno.astype(int)
     calls["d0"] = [
         reaction_day(d.date(), t) for d, t in zip(calls.call_date, calls.call_time, strict=True)
