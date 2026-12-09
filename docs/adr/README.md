@@ -4,6 +4,7 @@ The active architecture is [0064 — Quant models and paper allocation](0064-qua
 
 ## Index
 
+- [ADR 0072 — Multi-factor stock model with risk control and costs](0072-multi-factor-model-base.md)
 - [ADR 0071 — Call reader v3: stable sub-score composite, fixed-slot book (signal passes, book fails; line stopped)](0071-call-reader-v3-stable-composite.md)
 - [ADR 0070 — Q3-2026 paper long-short book on the frozen call reader, with costs (early cut failed)](0070-q3-paper-long-short-book.md)
 - [ADR 0069 — Call reader v2: clean development, de-biased signal, registered power (holdout passed, IC 0.08)](0069-call-reader-v2-clean-development.md)
