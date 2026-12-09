@@ -16,7 +16,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from quant_ai.crsp_study import newey_west_t, universe, wide
+from quant_ai.crsp_study import capm_alpha, newey_west_t, universe, wide
 from quant_ai.model_desk import persist
 
 ROOT = Path("artifacts/factor_model/v1")
@@ -37,13 +37,14 @@ MIN_TRAIN_MONTHS = 60
 
 
 def month_end(s):
-    return pd.to_datetime(s) + pd.offsets.MonthEnd(0)
+    return pd.to_datetime(s).dt.to_period("M")
 
 
 def crsp_panel():
     frame = pd.read_parquet(MSF)
     frame = frame[frame.mthcaldt >= "1994-01-01"]
     ret, prc, cap, nyse = wide(frame)
+    ret, prc, cap = ret.astype(float), prc.astype(float), cap.astype(float)
     members = universe(ret, prc, cap, nyse)
     mkt = (ret * cap.shift(1).where(members.shift(1, fill_value=False))).sum(axis=1) / cap.shift(
         1
@@ -74,7 +75,7 @@ def compustat_features(index, columns, cap):
     links = pd.read_parquet(INPUTS / "ccm.parquet")
     f["datadate"] = pd.to_datetime(f.datadate)
     pref = f.pstkrv.fillna(f.pstkl).fillna(f.pstk).fillna(0)
-    se = f.seq.fillna(f.ceq + f.pstk.fillna(0)).fillna(f.at - f.lt)
+    se = f.seq.fillna(f.ceq + f.pstk.fillna(0)).fillna(f["at"] - f["lt"])
     f["be"] = se + f.txditc.fillna(0) - pref
     f["op_raw"] = (f.revt - f.cogs.fillna(0) - f.xsga.fillna(0) - f.xint.fillna(0)) / f.be
     f = f.sort_values(["gvkey", "datadate"])
@@ -85,7 +86,7 @@ def compustat_features(index, columns, cap):
     m = f.merge(links, on="gvkey")
     m = m[(m.datadate >= m.linkdt) & (m.datadate <= m.linkenddt)]
     m["permno"] = m.permno.astype(int)
-    m["month"] = month_end(m.datadate) + pd.offsets.MonthEnd(6)  # six-month reporting lag
+    m["month"] = month_end(m.datadate) + 6  # six-month reporting lag
     out = {}
     for name, col in [("be", "be"), ("op", "op_raw"), ("inv", "inv_raw"), ("gp", "gp_raw")]:
         out[name] = wide_asof(m, col, index, columns, 12)
@@ -159,9 +160,10 @@ def ridge_scores(ranked, members, nxt_rank):
     out = []
     coefs = {}
     for year in range(int(FIRST[:4]), 2026):
-        start = pd.Timestamp(f"{year}-01-01")
-        train = panel[(months < start - pd.offsets.MonthEnd(1)) & panel.target.notna()]
-        test = panel[(months >= start) & (months < pd.Timestamp(f"{year + 1}-01-01"))]
+        start = pd.Period(f"{year}-01", "M")
+        # The target of month m is m+1's return, known at the end of m+1 < start.
+        train = panel[(months < start - 1) & panel.target.notna()]
+        test = panel[(months >= start) & (months < start + 12)]
         if train.index.get_level_values(0).nunique() < MIN_TRAIN_MONTHS or test.empty:
             continue
         x, y = train[list(FEATURES)].to_numpy(), train.target.to_numpy()
@@ -189,7 +191,7 @@ def banded_book(score, members, ret_next, cap, nyse_median, beta, mkt_next):
     rows = []
     for month in score.index:
         p = pct.loc[month].dropna()
-        if len(p) < 100:
+        if len(p) < 100 or pd.isna(mkt_next.loc[month]):
             continue
         for side, enter, stay in ((1, p >= 1 - ENTER, p >= 1 - EXIT), (-1, p <= ENTER, p <= EXIT)):
             keep = {n for n in held[side] if stay.get(n, False)}
@@ -259,6 +261,14 @@ def summarize(book, ic):
             net_nw_t=float(newey_west_t(x.net.to_numpy())),
             mean_turnover=float(x.turnover.mean()),
             realized_beta=float(np.polyfit(x.mkt, x.net, 1)[0]),
+            **dict(
+                zip(
+                    ("net_capm_alpha_ann_pct", "net_capm_alpha_nw_t", "net_capm_beta"),
+                    (lambda r: (r[0] * 1200, r[1], r[2]))(capm_alpha(x.net, x.mkt)),
+                    strict=True,
+                )
+            ),
+            gross_capm_alpha_ann_pct=float(capm_alpha(x.gross, x.mkt)[0] * 1200),
             mean_names=float((x.n_long + x.n_short).mean() / 2),
         )
     return out
@@ -302,7 +312,7 @@ def evaluate():
     p = build()
     scores, coefs = models(p)
     report = dict(coverage=p["coverage"], ridge_coefficients=coefs, models={})
-    keep = p["members"].index >= FIRST
+    keep = p["members"].index >= pd.Period(FIRST[:7], "M")
     for name, score in scores.items():
         score = industry_neutral(score.loc[keep], p["industry"])
         ic = score.corrwith(p["nxt_rank"].loc[keep], axis=1, method="spearman")
@@ -315,7 +325,7 @@ def evaluate():
             p["beta"],
             p["mkt"].shift(-1),
         )
-        book = book[book.index < "2025-12-31"]
+        book = book[book.index < pd.Period("2025-12", "M")]
         report["models"][name] = summarize(book, ic)
     return report
 

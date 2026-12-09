@@ -43,3 +43,29 @@ The score is made industry-neutral by subtracting the mean within each 2-digit S
 The call signal is still tested against this model as a control in the next ADR. The question there is whether the LLM signal adds information, which does not need the base model to be profitable on its own.
 
 Code: `src/quant_ai/factor_inputs.py`, `src/quant_ai/factor_model.py`. Tests: `tests/test_factor_model.py`.
+
+## Result, 2026-12-09
+
+**Verdict: pass.** Development chose equal weight (net Sharpe 0.93 vs 0.62 for ridge), and it passes validation 2015–2024 with net Newey-West t = 3.38.
+
+| Equal weight | Development 2000–14 | Validation 2015–24 | 2025 (11 months, not decisive) |
+|---|---|---|---|
+| Mean monthly rank IC (t) | 0.026 (3.7) | 0.015 (1.9) | −0.025 (−0.7) |
+| Gross, dollar-neutral, % a year | 10.1 | 3.2 | −20.9 |
+| After beta hedge | 13.7 | 12.8 | −8.4 |
+| Costs | 1.3 | 1.2 | 1.1 |
+| **Net, % a year (NW t)** | **12.5 (3.45)** | **11.7 (3.38)** | −9.6 (−1.23) |
+| Net Sharpe | 0.93 | 1.01 | −0.63 |
+| **Net CAPM alpha, % a year (t); beta** | 10.9 (3.05); 0.27 | **8.8 (2.50); 0.20** | −6.5 (−1.07); −0.20 |
+
+The ridge model's validation net was 8.4% a year (t 2.18), with a CAPM alpha of 9.2% (t 2.43).
+
+### Reading
+
+- **The hedge is a large part of the raw net number.** The dollar-neutral book is short beta, because the long leg holds low-volatility and low-beta stocks. The ex-ante hedge therefore adds market exposure, and it overshoots: realized beta is 0.20. Net of the market, the CAPM alpha of 8.8% a year (t 2.50) is the fair number.
+- **Unlike the single signals of ADR 0067, the combination survives after 2015.** Diversifying across eleven characteristics, with banding and industry neutrality, beats any one signal.
+- **2025 is a large loss.** Its first half is the period of the call holdout in ADR 0073.
+- **Coverage:** CRSP features 84–100%, Compustat about 72–75%, I/B/E/S 66–76%.
+- **The alpha is not adjusted for Fama-French factors.** The model is built from those characteristics, so its alpha is largely the factor premia themselves.
+
+Report: `artifacts/factor_model/v1/report-0892d603d0a3.json`.
