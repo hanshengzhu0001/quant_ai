@@ -86,8 +86,9 @@ def partial_test(data, controls):
     )
 
 
-def event_book(events, daily, slots=v3.SLOTS, cost_mult=1.0):
+def event_book(events, daily, slots=v3.SLOTS, cost_mult=1.0, hold=None):
     """Fixed slots; per-event entry lag; size-tiered costs; daily ex-ante beta hedge with SPY."""
+    hold = HOLD if hold is None else hold
     days = daily.index
     pos = pd.Series(np.arange(len(days)), index=days)
     ev = events[(events.side != 0) & events.d0.isin(days) & events.symbol.isin(daily.columns)]
@@ -99,7 +100,7 @@ def event_book(events, daily, slots=v3.SLOTS, cost_mult=1.0):
         for e in ev[ev.entry == t - 1].itertuples():
             value[e.keydevid] = e.side / slots
             cost += e.bp / 1e4 / slots
-        for e in ev[ev.entry + HOLD == t - 1].itertuples():
+        for e in ev[ev.entry + hold == t - 1].itertuples():
             cost += abs(value.pop(e.keydevid, 0.0)) * e.bp / 1e4
         keys = list(value)
         w = np.array([value[k] for k in keys])
@@ -188,3 +189,26 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+def evaluate_v2_book(sample="h26"):
+    """ADR 0076: frozen v2 signal and ADR 0070 thresholds through the repaired book."""
+    from quant_ai import call_paper_q3 as q3
+
+    store = [r for r in v2.read_store() if r["status"] == "ok"]
+    prob = pd.DataFrame(
+        dict(transcriptid=r["transcriptid"], p=r["read"]["outperform_probability"]) for r in store
+    ).drop_duplicates("transcriptid")
+    events = v2.events(sample).merge(prob, on="transcriptid", how="inner")
+    daily = pd.read_parquet(ROOT / f"daily-{sample}.parquet")
+    events = attach(events)
+    events["side"] = q3.sides(events.p)
+    out = dict(sample=sample, events_read=len(events), long=int((events.side == 1).sum()),
+               short=int((events.side == -1).sum()))
+    for hold in (20, 60):
+        pos = pd.Series(np.arange(len(daily.index)), index=daily.index)
+        done = events[events.d0.map(pos) + 1 + hold <= len(daily.index) - 1]
+        out[f"hold{hold}"] = book_summary(event_book(done, daily, hold=hold))
+        out[f"hold{hold}_double_cost"] = book_summary(event_book(done, daily, cost_mult=2.0, hold=hold))
+        out[f"hold{hold}_all_next_day"] = book_summary(event_book(done.assign(lag=1), daily, hold=hold))
+    return out
