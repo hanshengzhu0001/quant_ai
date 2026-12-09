@@ -196,14 +196,16 @@ def replication(events, reference):
     )
 
 
-SEASON_FILES = {s: (f"events-{s}.parquet", f"daily-{s}.parquet") for s in ("q3", "q4")}
+HOLDOUTS = {  # reaction days, I/B/E/S window
+    "q4": (HOLDOUT, HOLDOUT_SUE),
+    "h2_25": (("2025-07-01", "2025-11-28"), ("2025-06-25", "2025-12-02")),  # ADR 0071 addendum
+}
 
 
 def evaluate(sample):
     reference = load_reference()
-    ev_file, px_file = SEASON_FILES[sample]
-    events = pd.read_parquet(ROOT / ev_file)
-    daily = pd.read_parquet(ROOT / px_file)
+    events = v2.events(sample)
+    daily = pd.read_parquet(ROOT / f"daily-{sample}.parquet")
     events = events.merge(reads(), on="transcriptid", how="inner")
     events = complete_through(events, daily.index.max())
     events["score"] = composite(events, reference)
@@ -231,10 +233,11 @@ def main():
     parser.add_argument("mode", choices=["freeze", "build", "evaluate"])
     parser.add_argument("--sample", default="q3")
     args = parser.parse_args()
-    if args.mode == "build":  # Q4 holdout: WRDS (Duo) + yfinance
+    if args.mode == "build":  # holdout events: WRDS (Duo) + yfinance
         from quant_ai.call_paper_q3 import build
 
-        calls, daily = build(HOLDOUT, "q4", HOLDOUT_SUE)
+        season, sue_window = HOLDOUTS[args.sample]
+        calls, daily = build(season, args.sample, sue_window)
         print(len(calls), "events;", calls.target_20.notna().sum(), "with 20d target")
         return
     if args.mode == "freeze":

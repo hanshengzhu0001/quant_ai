@@ -37,3 +37,23 @@ v2 failed the first look at Q3 (ADR 0070). Its rank IC was 0.004, and its book l
 - The universe is frozen at the 2025-12 CRSP month and prices come from yfinance (no delisting returns). Both are as in ADR 0070.
 - Choosing features by looking at four seasons is mild selection. The leave-one-season-out check limits it but does not remove it.
 - One hedge ratio over a 20-session horizon cannot neutralize sector or factor exposure.
+
+## Addendum, 2026-12-09: an earlier holdout on the second half of 2025
+
+Registered before any second-half-2025 call was fetched for this purpose. The Q4-2026 holdout above stays registered as the final confirmation.
+
+**Why this sample is available.** v3 development used only 2026 reads. The 2025 calls were never used to choose features, thresholds or the hedge. The one open question is model memory. Splitting the ADR 0069 memory reads by half-year gives a composite IC of 0.230 for 2024 H2 (148 calls), 0.005 for 2025 H1 (124) and 0.062 for 2025 H2 (127), against 0.040–0.105 for 2026 seasons. That points to memory concentrated before 2025, but at about 125 calls each the evidence is weak.
+
+**Sample.** Calls with reaction days 2025-07-01..2025-11-28, built by the same pipeline (`call_reader_v3 build --sample h2_25`). It differs in three ways:
+
+- **Universe:** membership at the prior month-end, not frozen at 2025-12.
+- **Returns:** CRSP `dsf_v2` daily returns, which include delisting returns, with SPY at permno 84398, replacing yfinance. This avoids dropping firms delisted during the window.
+- **Exclusions:** every call already read in any form is dropped. That covers the 400 ADR 0069 memory calls and all v1 reads.
+
+**Test.** The conditions are unchanged from the holdout above: the reader, reference, thresholds, slots, costs, the 0.42 hedge, and conditions 1 and 2. I/B/E/S covers this period, so SUE and the reaction are both controls.
+
+**Reading the result.**
+
+- A fail ends the earnings-call line now. Memory could only have flattered the result, so a fail here is clean.
+- A pass is weaker evidence than a clean post-horizon pass. It allows preparation of the paper book, but no capital before the Q4-2026 holdout also passes.
+- If the composite IC exceeds 0.15, about twice the best 2026 season, memory is presumed and the sample is void.

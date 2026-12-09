@@ -44,20 +44,24 @@ def build(season=SEASON, tag="q3", sue_window=("2026-09-20", "2026-12-05")):
         reaction_day(d.date(), t) for d, t in zip(calls.call_date, calls.call_time, strict=True)
     ]
     calls = calls[calls.d0.between(*season)]
-    # Same rule as the 2026 holdout: the last stored month-end universe (2025-12).
-    calls["month"] = pd.Period("2025-12", "M")
+    # Prior month-end universe; for 2026 calls the last stored month (2025-12), as before.
+    calls["month"] = (calls.d0.dt.to_period("M") - 1).clip(upper=pd.Period("2025-12", "M"))
     calls = calls.merge(membership(calls.month), on=["month", "permno"], how="inner")
     calls = calls.sort_values("transcriptid").drop_duplicates(["permno", "d0"], keep="last")
     calls = add_sue(db, calls, window=sue_window)
-    tickers = db.raw_sql(
-        """select permno, ticker from crsp.msf_v2
-           where mthcaldt = '2025-12-31' and permno in %(p)s""",
-        params={"p": tuple(int(p) for p in calls.permno.unique())},
-    ).drop_duplicates("permno")
-    tick = {p: t.replace(".", "-") for p, t in zip(tickers.permno, tickers.ticker, strict=True)}
-    calls["symbol"] = calls.permno.map(tick)
-    calls = calls[calls.symbol.notna()]
-    daily = prices(sorted(set(calls.symbol) | {"SPY"}), start=season[0][:8] + "01")
+    if season[1] <= CRSP_END:  # CRSP daily, delisting returns included; no ticker mapping
+        calls["symbol"] = calls.permno.astype(str)
+        daily = crsp_daily(db, calls.permno.unique(), season[0])
+    else:
+        tickers = db.raw_sql(
+            """select permno, ticker from crsp.msf_v2
+               where mthcaldt = '2025-12-31' and permno in %(p)s""",
+            params={"p": tuple(int(p) for p in calls.permno.unique())},
+        ).drop_duplicates("permno")
+        tick = {p: t.replace(".", "-") for p, t in zip(tickers.permno, tickers.ticker, strict=True)}
+        calls["symbol"] = calls.permno.map(tick)
+        calls = calls[calls.symbol.notna()]
+        daily = prices(sorted(set(calls.symbol) | {"SPY"}), start=season[0][:8] + "01")
     spy = daily["SPY"].dropna()
     rows = []
     for e in calls.itertuples():
@@ -70,6 +74,26 @@ def build(season=SEASON, tag="q3", sue_window=("2026-09-20", "2026-12-05")):
     calls.to_parquet(ROOT / f"events-{tag}.parquet")
     daily.to_parquet(ROOT / f"daily-{tag}.parquet")
     return calls, daily
+
+
+CRSP_END = "2025-12-31"
+SPY_PERMNO = 84398
+
+
+def crsp_daily(db, permnos, start):
+    frame = db.raw_sql(
+        """select permno, dlycaldt, dlyret from crsp.dsf_v2
+           where dlycaldt between %(a)s and %(b)s and permno in %(p)s""",
+        params={
+            "a": str((pd.Timestamp(start) - pd.Timedelta(days=10)).date()),
+            "b": CRSP_END,
+            "p": tuple(int(p) for p in set(permnos) | {SPY_PERMNO}),
+        },
+        date_cols=["dlycaldt"],
+    )
+    daily = frame.pivot(index="dlycaldt", columns="permno", values="dlyret").sort_index()
+    daily.columns = ["SPY" if c == SPY_PERMNO else str(c) for c in daily.columns]
+    return daily.astype(float)
 
 
 def prices(symbols, start="2026-09-01"):

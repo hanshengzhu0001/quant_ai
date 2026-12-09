@@ -100,8 +100,14 @@ def reader(api_key):
 
 
 def events(sample):
-    if sample in ("q3", "q4"):  # ADR 0070/0071: read every season call; targets checked later
-        return pd.read_parquet(ROOT / f"events-{sample}.parquet")
+    if sample in ("q3", "q4", "h2_25"):  # ADR 0070/0071: every season call; targets later
+        season = pd.read_parquet(ROOT / f"events-{sample}.parquet")
+        if sample == "h2_25":  # ADR 0071 addendum: drop every call read before in any form
+            seen = set(events("memory").transcriptid)
+            v1 = ROOT / "reads.jsonl"
+            seen |= {json.loads(x)["transcriptid"] for x in v1.read_text().splitlines()}
+            season = season[~season.transcriptid.isin(seen)]
+        return season
     calls = pd.read_parquet(EVENTS)
     calls = calls[calls.target_20.notna()]
     if sample == "memory":
@@ -241,7 +247,9 @@ def evaluate(sample, restrict=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["score", "evaluate"])
-    parser.add_argument("--sample", choices=["dev", "holdout", "memory", "q3", "q4"], required=True)
+    parser.add_argument(
+        "--sample", choices=["dev", "holdout", "memory", "q3", "q4", "h2_25"], required=True
+    )
     parser.add_argument("--workers", type=int, default=12)
     parser.add_argument("--retry-errors", action="store_true")
     args = parser.parse_args()
