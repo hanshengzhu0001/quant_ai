@@ -4,6 +4,8 @@ The active architecture is [0064 — Quant models and paper allocation](0064-qua
 
 ## Index
 
+- [ADR 0075 — Prospective paper book for the call signal (the capital decision)](0075-prospective-combined-paper-book.md)
+- [ADR 0074 — Repaired call book on 2026 Apr–Aug (supporting evidence)](0074-repaired-book-on-2026-apr-aug.md)
 - [ADR 0073 — Does the call signal add to the factor model? And a repaired standalone call book](0073-call-signal-incremental-to-factor-model.md)
 - [ADR 0072 — Multi-factor stock model with risk control and costs](0072-multi-factor-model-base.md)
 - [ADR 0071 — Call reader v3: stable sub-score composite, fixed-slot book (signal passes, book fails; line stopped)](0071-call-reader-v3-stable-composite.md)
