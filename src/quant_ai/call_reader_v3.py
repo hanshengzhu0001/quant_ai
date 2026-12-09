@@ -199,6 +199,7 @@ def replication(events, reference):
 HOLDOUTS = {  # reaction days, I/B/E/S window
     "q4": (HOLDOUT, HOLDOUT_SUE),
     "h2_25": (("2025-07-01", "2025-11-28"), ("2025-06-25", "2025-12-02")),  # ADR 0071 addendum
+    "h1_25": (("2025-01-02", "2025-06-30"), ("2024-12-27", "2025-07-03")),  # ADR 0073
 }
 
 
