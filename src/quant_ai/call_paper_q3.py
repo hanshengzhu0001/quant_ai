@@ -34,22 +34,21 @@ BORROW = 0.01 / 252  # short borrow per day on short gross
 MIN_NAMES = 5  # flat unless each leg holds at least this many names
 
 
-def build():
+def build(season=SEASON, tag="q3", sue_window=("2026-09-20", "2026-12-05")):
     db = connect()
-    sql = CALLS_SQL.replace("'2024-06-25'", "'2026-09-25'").replace(
-        "'2026-08-15'", f"'{SEASON[1]}'"
-    )
+    start = (pd.Timestamp(season[0]) - pd.Timedelta(days=6)).date()
+    sql = CALLS_SQL.replace("'2024-06-25'", f"'{start}'").replace("'2026-08-15'", f"'{season[1]}'")
     calls = db.raw_sql(sql, date_cols=["call_date"]).drop_duplicates("keydevid").copy()
     calls["permno"] = calls.permno.astype(int)
     calls["d0"] = [
         reaction_day(d.date(), t) for d, t in zip(calls.call_date, calls.call_time, strict=True)
     ]
-    calls = calls[calls.d0.between(*SEASON)]
+    calls = calls[calls.d0.between(*season)]
     # Same rule as the 2026 holdout: the last stored month-end universe (2025-12).
     calls["month"] = pd.Period("2025-12", "M")
     calls = calls.merge(membership(calls.month), on=["month", "permno"], how="inner")
     calls = calls.sort_values("transcriptid").drop_duplicates(["permno", "d0"], keep="last")
-    calls = add_sue(db, calls, window=("2026-09-20", "2026-12-05"))
+    calls = add_sue(db, calls, window=sue_window)
     tickers = db.raw_sql(
         """select permno, ticker from crsp.msf_v2
            where mthcaldt = '2025-12-31' and permno in %(p)s""",
@@ -58,7 +57,7 @@ def build():
     tick = {p: t.replace(".", "-") for p, t in zip(tickers.permno, tickers.ticker, strict=True)}
     calls["symbol"] = calls.permno.map(tick)
     calls = calls[calls.symbol.notna()]
-    daily = prices(sorted(set(calls.symbol) | {"SPY"}))
+    daily = prices(sorted(set(calls.symbol) | {"SPY"}), start=season[0][:8] + "01")
     spy = daily["SPY"].dropna()
     rows = []
     for e in calls.itertuples():
@@ -67,16 +66,21 @@ def build():
                 dict(keydevid=e.keydevid, **window_returns(daily[e.symbol].dropna(), spy, e.d0))
             )
     calls = calls.merge(pd.DataFrame(rows), on="keydevid", how="left")
-    calls["sample"] = "q3"
-    calls.to_parquet(Q3_EVENTS)
-    daily.to_parquet(Q3_DAILY)
+    calls["sample"] = tag
+    calls.to_parquet(ROOT / f"events-{tag}.parquet")
+    daily.to_parquet(ROOT / f"daily-{tag}.parquet")
     return calls, daily
 
 
-def prices(symbols):
+def prices(symbols, start="2026-09-01"):
     import yfinance as yf
 
-    px = yf.download(symbols, start="2026-09-01", auto_adjust=True, progress=False)["Close"]
+    px = yf.download(
+        symbols,
+        start=(pd.Timestamp(start) - pd.Timedelta(days=31)).date(),
+        auto_adjust=True,
+        progress=False,
+    )["Close"]
     px.index = pd.DatetimeIndex(px.index.tz_localize(None) if px.index.tz else px.index)
     return px.pct_change(fill_method=None).iloc[1:]
 

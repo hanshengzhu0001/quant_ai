@@ -100,8 +100,8 @@ def reader(api_key):
 
 
 def events(sample):
-    if sample == "q3":  # ADR 0070: read every Q3 call; targets are checked at evaluation
-        return pd.read_parquet(ROOT / "events-q3.parquet")
+    if sample in ("q3", "q4"):  # ADR 0070/0071: read every season call; targets checked later
+        return pd.read_parquet(ROOT / f"events-{sample}.parquet")
     calls = pd.read_parquet(EVENTS)
     calls = calls[calls.target_20.notna()]
     if sample == "memory":
@@ -241,7 +241,7 @@ def evaluate(sample, restrict=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["score", "evaluate"])
-    parser.add_argument("--sample", choices=["dev", "holdout", "memory", "q3"], required=True)
+    parser.add_argument("--sample", choices=["dev", "holdout", "memory", "q3", "q4"], required=True)
     parser.add_argument("--workers", type=int, default=12)
     parser.add_argument("--retry-errors", action="store_true")
     args = parser.parse_args()
