@@ -191,14 +191,19 @@ def evaluate(sample, restrict=None):
     data = events(sample).merge(reads, on="transcriptid")
     if restrict is not None:
         data = data[data.transcriptid.isin(restrict)]
-    data = data.dropna(subset=["sue", "reaction", "target_20"]).copy()
+    # ADR 0070: I/B/E/S on WRDS ends 2026-08-20, so Q3 has no SUE; control reaction only.
+    has_sue = data.sue.notna().any()
+    data = data.dropna(subset=(["sue"] if has_sue else []) + ["reaction", "target_20"]).copy()
     data["signal"] = within_week_percentile(data, "outperform_probability")
-    data["sue_pct"] = within_week_percentile(data, "sue")
+    data["sue_pct"] = within_week_percentile(data, "sue") if has_sue else 0.0
     data["reaction_pct"] = within_week_percentile(data, "reaction")
     y = data.target_20.clip(*data.target_20.quantile([0.01, 0.99])).to_numpy()
     weeks = data.d0.dt.to_period("W").astype(str).to_numpy()
-    b, t = clustered_ols(y, data[["signal", "sue_pct", "reaction_pct"]].to_numpy(float), weeks)
-    resid_y = y - np.polyval(np.polyfit(data.sue_pct, y, 1), data.sue_pct)
+    controls = ["sue_pct", "reaction_pct"] if has_sue else ["reaction_pct"]
+    b, t = clustered_ols(y, data[["signal", *controls]].to_numpy(float), weeks)
+    if not has_sue:  # keep the report shape: no SUE coefficient
+        b, t = np.insert(b, 2, np.nan), np.insert(t, 2, np.nan)
+    resid_y = y - np.polyval(np.polyfit(data[controls[0]], y, 1), data[controls[0]])
     prob = data.outperform_probability
     terciles = pd.qcut(data.signal, 3, labels=["low", "mid", "high"])
     by = data.groupby(terciles, observed=True).target_20.mean() * 100
@@ -206,6 +211,7 @@ def evaluate(sample, restrict=None):
         sample=sample,
         policy=POLICY,
         events=len(events(sample)),
+        controls=controls,
         evaluated=len(data),
         weeks=int(len(np.unique(weeks))),
         minimum_detectable_ic=minimum_detectable_ic(len(data)),
@@ -220,12 +226,12 @@ def evaluate(sample, restrict=None):
         controlled=dict(
             signal_coef_pct=float(b[1] * 100),
             signal_t=float(t[1]),
-            sue_coef_pct=float(b[2] * 100),
-            sue_t=float(t[2]),
+            sue_coef_pct=None if np.isnan(b[2]) else float(b[2] * 100),
+            sue_t=None if np.isnan(t[2]) else float(t[2]),
             reaction_coef_pct=float(b[3] * 100),
             reaction_t=float(t[3]),
         ),
-        ic_after_sue=float(np.corrcoef(data.signal, resid_y)[0, 1]),
+        ic_after_first_control=float(np.corrcoef(data.signal, resid_y)[0, 1]),
         mean_target_pct_by_signal_tercile={str(k): float(v) for k, v in by.items()},
         high_minus_low_pct=float(by.get("high", np.nan) - by.get("low", np.nan)),
     )

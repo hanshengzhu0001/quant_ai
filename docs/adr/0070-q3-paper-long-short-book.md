@@ -40,3 +40,9 @@ ADR 0069 found a relative-return signal in the frozen v2 call reader (holdout ra
 - **Short availability** beyond the 1% borrow charge is not modelled.
 
 Code: `src/quant_ai/call_paper_q3.py`. Tests: `tests/test_call_paper_q3.py`.
+
+## Data deviations found at build, recorded before any Q3 read was evaluated (2026-12-08)
+
+- **No SUE.** I/B/E/S on WRDS (`statsum_epsus`) ends 2026-08-20, and the CRSP link ends 2026-01-31. No Q3 call has a SUE value. For condition 1, the permutation test, which is primary, is unchanged. The controlled regression keeps only the day-0 reaction as a control. Condition 1 is therefore weaker than in ADR 0069, because it cannot rule out that the signal restates the earnings surprise.
+- **Transcripts end 2026-11-14 on WRDS.** The season as built covers reaction days 2026-10-01..11-13: 1,403 calls, of which 1,301 have a complete 20-day target. Calls after mid-November (mostly retailers) are missing until WRDS refreshes. The full cut is evaluated on what WRDS holds when the last window completes, and coverage is reported.
+- **13 tickers have no yfinance prices** (for example BK and MMC, after renames or delistings). They drop out of the book and the targets.
