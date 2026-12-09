@@ -48,7 +48,8 @@ def export_scores():
 def attach(events):
     """Point-in-time factor score, beta and size tier from the month before d0."""
     s = pd.read_parquet(SCORES)
-    events = events.assign(month=(events.d0.dt.to_period("M") - 1).astype(str))
+    last = pd.Period(s.month.max(), "M")  # ADR 0074: 2026 events use the last stored month
+    events = events.assign(month=(events.d0.dt.to_period("M") - 1).clip(upper=last).astype(str))
     events = events.merge(s, on=["month", "permno"], how="left")
     events["beta"] = events.beta.fillna(1.0)
     events["bp"] = np.where(events.large.fillna(False).astype(bool), 5.0, 10.0)
