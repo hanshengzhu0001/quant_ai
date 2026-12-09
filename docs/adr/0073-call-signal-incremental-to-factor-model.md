@@ -40,3 +40,15 @@ Each change follows directly from the ADR 0071 diagnosis.
 - **A difficult period:** the factor model lost money in 2025 (ADR 0072). Test A measures information added, not profit in this period.
 
 Code: `src/quant_ai/call_overlay.py`. Tests: `tests/test_call_overlay.py`.
+
+## Result (evaluated once, 2026-12-09)
+
+Report: `artifacts/call_study/v1/report-overlay-h1_25-63a25494d775.json`. 3,035 calls read (41 retried after errors); 99% entered at the d0 close.
+
+**Memory check:** pooled composite IC 0.124 and mean within-week IC 0.148, both below the 0.15 void line, but only just. Month by month the IC was 0.17, 0.07, 0.30, 0.25, 0.14 and −0.15 (Jan–Jun). The sample is not voided. Still, the signal is more than double the H2-2025 holdout (0.064), so this result should be read as an upper bound.
+
+**Test A (incremental over the factor model): PASS.** With factor_score, SUE and reaction as controls: coefficient 4.46%, t 5.20, partial IC 0.133, permutation p 0.0002, n 3,003. The factor score itself had IC 0.049 and t 0.91 in this sample. Adding the factor model barely changes the call coefficient (4.42% with reaction only), so the call signal is close to orthogonal to the factors.
+
+**Test B (repaired standalone book): PASS.** Gross 26.4%, beta-hedged 13.3%, costs 2.06% (well under half of the hedged gross), net 11.0%, Sharpe 1.93, realized beta 0.01, max drawdown −6.8%. With double costs: net 9.4%. With every entry moved to the next day: net 5.1%.
+
+**Next:** as registered, a pass permits a prospective paper book of the combined model. Given the weak H2-2025 result and how close the memory check came to the line, use the prospective book, not this sample, to decide on capital.
