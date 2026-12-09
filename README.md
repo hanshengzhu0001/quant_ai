@@ -30,7 +30,7 @@
 - Beta and factor scores use the last CRSP month (2025-12).
 - 2025 tests may carry LLM memory. ADR 0073 came within 0.002 of its void line.
 
-Reproduce: `python -m quant_ai.call_overlay evaluate-v2 --sample h26`. This needs the WRDS-derived artifacts, which are not in the repository. Full decision history: [docs/adr](docs/adr/README.md).
+Reproduce: `python -m quant_ai.call_overlay evaluate-v2 --sample h26`. This needs the WRDS-derived artifacts, which are not in the repository. How the strategy works and how each result was protected, with charts: [docs/METHODOLOGY.md](docs/METHODOLOGY.md). Full decision history: [docs/adr](docs/adr/README.md).
 
 ## Model desk (earlier line)
 
