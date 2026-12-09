@@ -27,3 +27,13 @@ ADR 0073 passed on H1-2025, but its memory check came within 0.002 of the void l
 
 - **Net > 0, with costs under half of hedged gross:** consistent with ADR 0073. Capital still waits on the prospective paper book (ADR 0075).
 - **Net ≤ 0:** a warning that the ADR 0073 book result came from H1-2025 conditions or memory.
+
+## Result (run once, 2026-12-09)
+
+Report: `artifacts/call_study/v1/report-overlay-h26-72f354ce24f2.json`. 2,661 read calls; 99% entered at the d0 close.
+
+- **Book:** gross 7.2%, hedged 4.0%, costs 1.6%, **net +2.3%**, Sharpe 0.62, realized beta −0.02, max drawdown −3.9%.
+  - With double costs: net +1.0%. With every entry next day: net +0.5%.
+  - Costs are 41% of hedged gross, just under the 50% line. This is consistent with ADR 0073 but much weaker (H1-2025 was +11.0%, Sharpe 1.93).
+- **Signal (in-sample):** partial IC 0.075, t 4.94 with factor, SUE and reaction controls. The stale 2025-12 factor score had IC 0.007 here.
+- **Reading:** the repaired book stays positive on calls GLM cannot have seen, but the margin over costs is thin. A realistic expectation sits nearer this result than H1-2025. Capital waits on ADR 0075.
