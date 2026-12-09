@@ -26,3 +26,19 @@ Net > 0, and costs < half of hedged gross.
 ## Not tested here
 
 The monthly factor integration cannot be tested on 2026: there are no 2026 CRSP or Compustat data. It goes into the ADR 0075 prospective design once that data arrives.
+
+## Result (run once, 2026-12-09)
+
+Report: `artifacts/call_study/v1/report-v2book-h26-aeb90c71ee78.json`. 2,661 calls: 932 long, 781 short.
+
+**Primary, 20-day hold: PASS.**
+- Gross 9.7%, hedged 5.7%, costs 1.5% (27% of hedged gross), **net +4.1%, Sharpe 1.09**, realized beta 0.04, max drawdown −4.6%.
+- With double costs: net +2.8%. With every entry next day: net +2.5%.
+- The frozen v2 signal beat the in-sample v3 (ADR 0074, +2.3%). The v3 refit added nothing.
+
+**Secondary, 60-day hold: worse.**
+- Net +4.3%, but Sharpe 0.47, realized beta 0.16 and max drawdown −15%. The beta hedge from 2025-12 decays over a longer hold. The extra gross is mostly market exposure.
+- Costs did not fall: overlapping positions mean more names are held at once.
+- Keep the 20-day hold.
+
+**Decision:** ADR 0075 should use the frozen v2 signal and ADR 0070 thresholds instead of v3. This change is recorded now, before any prospective call exists.
