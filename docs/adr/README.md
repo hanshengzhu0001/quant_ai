@@ -4,6 +4,7 @@ The active architecture is [0064 — Quant models and paper allocation](0064-qua
 
 ## Index
 
+- [ADR 0077 — Real-time transcript feed and live paper trading (amends 0075)](0077-live-transcript-feed-paper-trading.md)
 - [ADR 0076 — Frozen v2 signal through the repaired book, 2026 Apr–Aug](0076-v2-signal-repaired-book-2026.md)
 - [ADR 0075 — Prospective paper book for the call signal (the capital decision)](0075-prospective-combined-paper-book.md)
 - [ADR 0074 — Repaired call book on 2026 Apr–Aug (supporting evidence)](0074-repaired-book-on-2026-apr-aug.md)
