@@ -1,6 +1,6 @@
 """Earnings-call reader v2 (ADR 0069): clean post-horizon development, de-biased signal.
 
-python -B -m quant_ai.call_study_v2 score --sample dev|holdout|memory [--retry-errors]
+python -B -m quant_ai.call_study_v2 score --sample dev|holdout|memory|q3 [--retry-errors]
 python -B -m quant_ai.call_study_v2 evaluate --sample dev|holdout|memory
 """
 
@@ -100,6 +100,8 @@ def reader(api_key):
 
 
 def events(sample):
+    if sample == "q3":  # ADR 0070: read every Q3 call; targets are checked at evaluation
+        return pd.read_parquet(ROOT / "events-q3.parquet")
     calls = pd.read_parquet(EVENTS)
     calls = calls[calls.target_20.notna()]
     if sample == "memory":
@@ -178,7 +180,7 @@ def minimum_detectable_ic(n, alpha_z=1.96, power_z=0.84):
     return float((alpha_z + power_z) / np.sqrt(n))
 
 
-def evaluate(sample):
+def evaluate(sample, restrict=None):
     reads = pd.DataFrame(
         [
             dict(transcriptid=r["transcriptid"], **r["read"])
@@ -187,7 +189,9 @@ def evaluate(sample):
         ]
     ).drop_duplicates("transcriptid")
     data = events(sample).merge(reads, on="transcriptid")
-    data = data.dropna(subset=["sue", "reaction"]).copy()
+    if restrict is not None:
+        data = data[data.transcriptid.isin(restrict)]
+    data = data.dropna(subset=["sue", "reaction", "target_20"]).copy()
     data["signal"] = within_week_percentile(data, "outperform_probability")
     data["sue_pct"] = within_week_percentile(data, "sue")
     data["reaction_pct"] = within_week_percentile(data, "reaction")
@@ -231,7 +235,7 @@ def evaluate(sample):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("mode", choices=["score", "evaluate"])
-    parser.add_argument("--sample", choices=["dev", "holdout", "memory"], required=True)
+    parser.add_argument("--sample", choices=["dev", "holdout", "memory", "q3"], required=True)
     parser.add_argument("--workers", type=int, default=12)
     parser.add_argument("--retry-errors", action="store_true")
     args = parser.parse_args()

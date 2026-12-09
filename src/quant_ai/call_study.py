@@ -105,7 +105,7 @@ def build_calls(db):
     return pd.concat([dev.assign(sample="dev"), hold.assign(sample="holdout")], ignore_index=True)
 
 
-def add_sue(db, calls):
+def add_sue(db, calls, window=("2024-06-20", "2026-08-20")):
     links = db.raw_sql(
         "select ticker, permno, sdate, edate, score from wrdsapps.ibcrsphist where score <= 2",
         date_cols=["sdate", "edate"],
@@ -121,10 +121,10 @@ def add_sue(db, calls):
         select ticker, statpers, fpedats, medest, actual, anndats_act
         from ibes.statsum_epsus
         where fiscalp = 'QTR' and fpi = '6' and measure = 'EPS'
-          and anndats_act between '2024-06-20' and '2026-08-20'
+          and anndats_act between %(a)s and %(b)s
           and statpers < anndats_act and ticker in %(t)s
         """,
-        params={"t": tuple(tickers)},
+        params={"t": tuple(tickers), "a": window[0], "b": window[1]},
         date_cols=["statpers", "anndats_act"],
     )
     stats = stats.sort_values("statpers").drop_duplicates(["ticker", "fpedats"], keep="last")
