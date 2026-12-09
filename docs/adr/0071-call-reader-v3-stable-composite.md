@@ -57,3 +57,43 @@ Registered before any second-half-2025 call was fetched for this purpose. The Q4
 - A fail ends the earnings-call line now. Memory could only have flattered the result, so a fail here is clean.
 - A pass is weaker evidence than a clean post-horizon pass. It allows preparation of the paper book, but no capital before the Q4-2026 holdout also passes.
 - If the composite IC exceeds 0.15, about twice the best 2026 season, memory is presumed and the sample is void.
+
+## H2-2025 holdout result, 2026-12-09
+
+**Verdict: FAIL. Condition 1 (signal) passes clearly; condition 2 (book) fails. Under the registered rule this ends the earnings-call reader line.**
+
+The sample had 3,168 calls. After excluding calls already read, 2,947 were read (24 failed reads were retried once). 2,896 calls over 22 weeks were evaluated, with SUE and reaction both as controls.
+
+| Condition 1: signal | H2-2025 |
+|---|---|
+| Rank IC (memory void above 0.15) | **0.064** |
+| Minimum detectable IC | 0.052 |
+| Permutation p, one-sided | **0.0002** |
+| Controlled t (SUE + reaction) | **3.31** |
+| Mean 20-day target by tercile: low / mid / high | 0.35 / 1.85 / 2.20 pp |
+
+| Condition 2: book, 2025-07-07..12-30 (124 days) | Hedged (registered) | Unhedged | Hedged, d0 entry | Hedged, 20 bp |
+|---|---|---|---|---|
+| Gross cumulative | 3.77% | 3.77% | 7.86% | 3.77% |
+| Costs | 2.45% | 2.45% | 2.44% | 4.47% |
+| **Net cumulative** | **−3.14%** | +1.27% | +0.21% | −5.07% |
+| Net Sharpe, annualized | −0.52 | 0.31 | 0.09 | −0.88 |
+| Beta to SPY | −0.55 | −0.13 | −0.52 | −0.55 |
+
+- **Condition 2 fails twice over.** The registered hedged book has a negative net return, and costs (2.45%) exceed half of gross (1.89%).
+
+### Reading
+
+- **The signal itself is real and out of sample.** The IC of 0.064 sits inside the range of the 2026 development seasons and well below the memory flag. Selection on 2026 carried over to an untouched period. That supports the sub-score composite as a measurement of something in the calls.
+- **The book cannot harvest it.** Three things stand in the way:
+  1. **The frozen 0.42 hedge was wrong for this period.** The unhedged book already had beta −0.13 (the short leg was larger: 0.86 vs 0.75 gross), so the hedge pushed beta to −0.55 in a rising market.
+  2. **Much of the edge lands on the first day after the reaction day.** Entering at the d0 close doubles gross (7.86% vs 3.77%). Entering at d0 + 1 misses it, and entering at the d0 close needs a read before the close, which is not reliable for afternoon calls.
+  3. **Costs take about 5% a year** against a gross spread that, at this size, is about the same.
+- **Choosing the unhedged or d0 variant now would be selecting on the holdout.** Neither is a pass under the registration.
+
+### Decision
+
+- The call reader line stops here, as registered. The Q4-2026 holdout is cancelled: there is no live specification left for it to confirm.
+- What stays as a finding is that an LLM-read composite of guidance, margin, outperformance and analyst concern carries an out-of-sample rank IC of about 0.06 on 20-day relative returns, beyond SUE and reaction. That is useful as one input to a larger multi-signal model, where it does not have to pay its own trading costs. Any such use needs a new ADR, with its own registration and holdout.
+
+Report: `artifacts/call_study/v1/report-v3-h2_25-fd34b676da6f.json`.
