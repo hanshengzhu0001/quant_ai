@@ -95,3 +95,14 @@ The screened sample is every call where the recall probe answers `unknown` (blac
 - Two smoke tests, not part of any sample:
   - Meta after 2024-02-01 returned "up". This is a famous post-earnings jump, so memory is present.
   - Meritage Homes, asked about a single day, returned "unknown".
+
+## Addendum: second holdout, 2026-08-15 to 2026-09-30 (registered 2026-12-10, before any of these calls is read)
+
+- **Why:** calls with d0 between the ADR 0069 holdout (ended 2026-08-14) and the ADR 0070 Q3 sample (began 2026-10-01) have never been read or looked at. They postdate GLM's training, so no memory screen applies.
+- **Sample tag `s26`:** Capital IQ earnings calls with d0 from 2026-08-15 to 2026-09-30, CRSP 2025-12 universe. Every call read before is excluded.
+- **Signal and book:** frozen v2 (≥ 57 long, ≤ 53 short); ADR 0073 event book. Prices come from yfinance, with 2025-12 tickers (survivorship, as in ADR 0074/0076). Factor score and beta are from 2025-12.
+- **Costs:** 5/10 bp tiers for the pass rules. Measured TAQ close half-spreads (`taqm_2026`) are reported beside them, as in test 4.
+- **SUE:** I/B/E/S ends 2026-08-20. If under 80% of calls have SUE, the signal test drops SUE: controls are factor score and reaction, `without_sue`.
+- **Evaluation:** once, with `call_overlay evaluate-v2 --sample s26`, after scoring completes.
+  - The pass rules are those of test 2.
+  - Expect a few hundred calls. If n < 500, the result is reported but not judged alone, and is pooled with the screened 2024 sample in a combined partial test with a sample indicator.

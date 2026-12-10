@@ -100,9 +100,9 @@ def reader(api_key):
 
 
 def events(sample):
-    if sample in ("q3", "q4", "h2_25", "h1_25", "h26", "live", "y24"):  # ADR 0070/0071: every season call; targets later
+    if sample in ("q3", "q4", "h2_25", "h1_25", "h26", "live", "y24", "s26"):  # ADR 0070/0071: every season call; targets later
         season = pd.read_parquet(ROOT / f"events-{sample}.parquet")
-        if sample in ("h2_25", "h1_25", "y24"):  # ADR 0071/0073/0078: drop every call read before in any form
+        if sample in ("h2_25", "h1_25", "y24", "s26"):  # ADR 0071/0073/0078: drop every call read before in any form
             seen = set(events("memory").transcriptid)
             v1 = ROOT / "reads.jsonl"
             seen |= {json.loads(x)["transcriptid"] for x in v1.read_text().splitlines()}
@@ -249,7 +249,7 @@ def main():
     parser.add_argument("mode", choices=["score", "evaluate"])
     parser.add_argument(
         "--sample",
-        choices=["dev", "holdout", "memory", "q3", "q4", "h2_25", "h1_25", "live", "y24"],
+        choices=["dev", "holdout", "memory", "q3", "q4", "h2_25", "h1_25", "live", "y24", "s26"],
         required=True,
     )
     parser.add_argument("--workers", type=int, default=12)
