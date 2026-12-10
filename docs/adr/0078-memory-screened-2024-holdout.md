@@ -79,3 +79,19 @@ The screened sample is every call where the recall probe answers `unknown` (blac
 - About 6,000 reads (about 10 hours on the proxy, resumable).
 - 6,300 short recall probes and 500 identification probes.
 - No new data purchases.
+
+## Addendum: memory measure decided (2026-12-10, before any probe or 2024 read result)
+
+- The proxy returns token log-probabilities on `/v1/chat/completions`, but GLM always reasons before answering.
+  - Thinking could not be switched off (`thinking`, `chat_template_kwargs` and `reasoning_effort` were all ignored).
+  - Assistant prefill and raw completions were refused (HTTP 400 and 500).
+- After reasoning, the answer token is near-deterministic, so the probability at the answer position is close to 0 or 1 and gives no graded LAP.
+- **Decision:** the registered black-box measure applies. `known` = 1 if the recall probe answers up or down. The answer-token probability is stored per call for reference only.
+- Recall prompt (fixed):
+
+  > Over the 20 trading days after {d0}, did {company} ({ticker}) stock beat the S&P 500? If you do not recall, answer unknown. Respond with one word: up, down, or unknown.
+
+  It is sent with temperature 0 and max_tokens 1,500. `{ticker}` is the CRSP ticker on d0.
+- Two smoke tests, not part of any sample:
+  - Meta after 2024-02-01 returned "up". This is a famous post-earnings jump, so memory is present.
+  - Meritage Homes, asked about a single day, returned "unknown".
