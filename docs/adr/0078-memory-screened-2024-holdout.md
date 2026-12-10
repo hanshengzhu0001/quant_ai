@@ -1,0 +1,69 @@
+# ADR 0078: Memory-screened 2024 holdout for the frozen v2 signal
+
+Status: registered 2026-12-10, before any 2024 call outside the ADR 0069 memory probe has been read.
+
+## Why
+
+Every 2026 sample is used, and live data takes months. The 2025 samples may carry GLM memory. Recent work on lookahead bias gives tools to measure that memory per call instead of discarding whole years:
+
+- **Gao, Jiang, Yan, "Detecting Lookahead Bias in LLM Forecasts"** (arXiv 2512.23847)
+  - The model is asked whether a firm's price went up or down after a date, and the probability it puts on "up" or "down" (versus "unknown") measures memorization.
+  - The test is the interaction of signal × memorization; a positive interaction means contamination.
+  - In their data, LLM news signals predicted returns only in the high-memorization half (θ 0.306, t 3.59) and not in the low half (t −0.33).
+  - Their measure needs token log-probabilities.
+- **Engelberg, He, Lv, Manela et al., "Lookahead Bias in LLMs: Measurement and Mitigation"** (arXiv 2612.05165)
+  - A separate model instance tries to identify the firm and date from masked text.
+  - Memory is larger for large firms (identification 0.24% vs 0.02% in news; 0.85% vs 0.03% in 10-K text), longer horizons (recall correlation 0.05 daily, 0.20 monthly) and larger models.
+  - Numbers in the text can identify a firm on their own; Levy (2026) says sales and net income identify more than 99.9% of annual announcements.
+- **He, Lv, Manela, Wu, "Chronologically Consistent LLMs"** (arXiv 2502.21206)
+  - A 1.5B model trained only on text available at each date matched Llama 3.1 8B on news-based return prediction (Sharpe 4.92 vs 4.90, difference not significant).
+  - So a model trained only on past text is a viable cross-check. It is the subject of a later ADR, not this one.
+- **Zhang & Zhou** (SSRN 6712298) apply time-consistent LLMs to earnings calls. SSRN blocked access, so it was not read and nothing here relies on it.
+
+The 2024 calls on WRDS are the largest unread pool: about 6,000 (going by 2025: about 3,000 per half-year), all with full CRSP, Compustat and I/B/E/S coverage. The only 2024 calls read so far are in the ADR 0069 memory probe, and those are excluded.
+
+## Design (frozen)
+
+### Sample
+
+- Capital IQ earnings calls with d0 from 2024-01-02 to 2024-12-31.
+- CRSP universe at the prior month-end.
+- Every call read before in any form is excluded: the ADR 0069 memory probe and all v1 reads.
+
+### Signal and book
+
+- **Signal:** the frozen v2 prompt and GLM settings; long if the probability is ≥ 57, short if ≤ 53.
+- **Book:** the ADR 0073 repaired event book. Prices are CRSP daily with delisting returns, so there is no survivorship bias. Beta and factor score are point-in-time.
+
+### Memory measures (per call)
+
+1. **Recall probe.** A separate GLM query gives the company name, ticker and d0, and asks whether the stock beat the S&P 500 over the next 20 trading days: `up`, `down` or `unknown`.
+   - If the proxy returns log-probabilities, use LAP = P(up) + P(down), as in Gao-Jiang-Yan.
+   - Otherwise, use a black-box flag: `known` = 1 if the answer is up or down.
+   - Recall accuracy is reported by half-year, by size tier and against a 2026 Apr–Aug placebo of 300 calls, where memory should be absent.
+2. **Identification probe** on a random 500 calls: the masked text that the reader sees, with the question "Name the company and fiscal quarter". The identification rate is reported by size tier.
+
+### Screened sample
+
+The screened sample is every call where the recall probe answers `unknown` (black-box) or where LAP is below the 2026 placebo's 95th percentile (log-probability version).
+
+## Tests (each evaluated once)
+
+1. **Contamination test** (Gao-Jiang-Yan Eq. 9, adapted). On all 2024 calls, regress the 20-day return on the within-week rank of the read, the memory measure, and their interaction. Use week fixed effects and week-clustered standard errors.
+   - A one-sided p < 0.05 on the interaction means GLM memory inflates the signal. The full 2024 sample is then not admissible, and only the screened sample counts.
+2. **Primary, on the screened sample.** These are the ADR 0073 and 0075 rules.
+   - **Signal:** a partial test with factor score, SUE and reaction controls. Pass: p < 0.05, t ≥ 2, positive.
+   - **Book:** pass if net > 0, costs are under half of hedged gross, and net > 0 with double costs.
+   - **Size:** if the screened sample has fewer than 1,500 calls, the result is inconclusive.
+3. **Reported, not judged:** the same tests on the full 2024 sample and on the excluded (`known`) calls. The gap between them is an upper bound on memory, as in Engelberg et al.
+
+## Reading the result
+
+- **Both pass and the contamination test is negative:** the evidence base grows from about 2,700 clean calls to several thousand, with clean prices and factors. This is enough to start the cost-aware construction work and the embedding work.
+- **The screened sample fails but the `known` calls pass:** the 2025 results were largely memory. The call line then rests on live data alone.
+
+## Cost
+
+- About 6,000 reads (about 10 hours on the proxy, resumable).
+- 6,300 short recall probes and 500 identification probes.
+- No new data purchases.
