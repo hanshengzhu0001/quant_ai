@@ -56,6 +56,18 @@ The screened sample is every call where the recall probe answers `unknown` (blac
    - **Book:** pass if net > 0, costs are under half of hedged gross, and net > 0 with double costs.
    - **Size:** if the screened sample has fewer than 1,500 calls, the result is inconclusive.
 3. **Reported, not judged:** the same tests on the full 2024 sample and on the excluded (`known`) calls. The gap between them is an upper bound on memory, as in Engelberg et al.
+4. **Secondary: intraday market features (amendment of 2026-12-10, before any 2024 read).** Source: WRDS TAQ, or, if TAQ is not licensed, the nearest WRDS intraday product, recorded here before use.
+   - **Features per call** (US/Eastern, regular session, NBBO midquotes; computed without the read):
+     - `post_call_ret`: return from the last midquote before the call starts to the d0 close, minus SPY over the same span. Calls after the close use the next session, open to close.
+     - `abn_volume`: d0 share volume divided by the median daily volume over the prior 20 sessions, in logs.
+     - `close_half_spread_bp`: the median NBBO half-spread over 15:50–16:00 ET on the entry day.
+   - **Model:**
+     - Pooled OLS of the 20-day return on the within-week ranks of v2 probability, `post_call_ret` and `abn_volume`, plus `rank(p) × rank(post_call_ret)`.
+     - Fit on screened calls with d0 in 2024 H1. Evaluate the out-of-sample prediction on screened calls with d0 in 2024 H2.
+     - The model is frozen after the H1 fit; no other specification is tried.
+   - **Pass:** in H2 the model's within-week rank IC is above v2 alone, by a paired within-week permutation test with p < 0.05. The book on the model's top and bottom third (with the same slots, hedge and costs) also passes the ADR 0073 book rules.
+   - **Costs:** every book in this ADR, primary included, is also reported with `close_half_spread_bp` per trade in place of the 5/10 bp tiers. The pass rules use the tiers, as registered; the measured-spread version is reported beside them. If TAQ is unavailable, the tiers alone apply.
+   - The primary test (2) is unaffected by this amendment.
 
 ## Reading the result
 
