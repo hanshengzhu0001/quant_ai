@@ -106,3 +106,19 @@ The screened sample is every call where the recall probe answers `unknown` (blac
 - **Evaluation:** once, with `call_overlay evaluate-v2 --sample s26`, after scoring completes.
   - The pass rules are those of test 2.
   - Expect a few hundred calls. If n < 500, the result is reported but not judged alone, and is pooled with the screened 2024 sample in a combined partial test with a sample indicator.
+
+## Amendment: proxy lost, evaluation re-specified (2026-12-10, before any return of either sample is seen)
+
+- **What happened:** the course ended. From 2026-12-10 17:31 EST the course proxy returns HTTP 401 to every request, including a freshly loaded key. Access is not expected back.
+- **State at loss:**
+  - y24: 4,403 of 6,431 calls have a valid v2 read; 55 errored; about 2,000 were never read.
+  - s26: all 147 calls read.
+  - No recall or identification probe was run. No return, book or test of either sample has been computed.
+- **Consequences:**
+  - The memory screen (test 1 contamination test, the `known` flag, the identification probe) cannot be run. The screened primary (test 2) is void.
+  - Missing y24 reads are missing because of when the proxy stopped (read order), not because of outcomes. The 4,403 read calls are treated as missing at random.
+- **Evaluation, once each:**
+  1. **y24, unscreened:** the test 2 signal test and book on the 4,403 read calls, all calls, no memory split. Reported as *unscreened 2024*: it is not clean evidence and cannot pass or fail the call line, because memory cannot be ruled out (2024 is inside GLM's training data).
+  2. The TAQ secondary model (test 4) is run on the same 4,403 calls as registered (fit 2024 H1, test H2), with the same unscreened label.
+  3. **s26:** `evaluate-v2 --sample s26` as registered (`without_sue` if SUE coverage < 80%). It is clean, but with n = 147 the minimum detectable IC is about 0.23, so a null is the expected outcome and is not read as evidence against the signal. Pooling with screened y24 is dropped, since no screened sample exists.
+- **Decision use:** neither result decides capital. Both are reported in full whatever they show. Capital still depends on the ADR 0075 prospective test, which now needs a replacement GLM endpoint that passes a parity check against stored v2 reads (separate ADR).
