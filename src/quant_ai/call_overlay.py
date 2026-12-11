@@ -187,9 +187,6 @@ def main():
     print(out)
 
 
-if __name__ == "__main__":
-    main()
-
 
 def evaluate_v2_book(sample="h26"):
     """ADR 0076: frozen v2 signal and ADR 0070 thresholds through the repaired book."""
@@ -216,3 +213,7 @@ def evaluate_v2_book(sample="h26"):
         out[f"hold{hold}_double_cost"] = book_summary(event_book(done, daily, cost_mult=2.0, hold=hold))
         out[f"hold{hold}_all_next_day"] = book_summary(event_book(done.assign(lag=1), daily, hold=hold))
     return out
+
+
+if __name__ == "__main__":
+    main()

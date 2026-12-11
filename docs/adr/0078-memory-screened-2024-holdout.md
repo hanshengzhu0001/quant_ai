@@ -122,3 +122,21 @@ The screened sample is every call where the recall probe answers `unknown` (blac
   2. The TAQ secondary model (test 4) is run on the same 4,403 calls as registered (fit 2024 H1, test H2), with the same unscreened label.
   3. **s26:** `evaluate-v2 --sample s26` as registered (`without_sue` if SUE coverage < 80%). It is clean, but with n = 147 the minimum detectable IC is about 0.23, so a null is the expected outcome and is not read as evidence against the signal. Pooling with screened y24 is dropped, since no screened sample exists.
 - **Decision use:** neither result decides capital. Both are reported in full whatever they show. Capital still depends on the ADR 0075 prospective test, which now needs a replacement GLM endpoint that passes a parity check against stored v2 reads (separate ADR).
+
+## Result (2026-12-10, single evaluation under the amendment)
+
+| | y24 unscreened | s26 clean |
+|---|---|---|
+| Calls read | 4,403 | 147 |
+| Long / short | 1,117 / 2,200 | 53 / 55 |
+| Partial IC (factor, reaction; no SUE) | 0.189 (t 12.5, n 4,402) | 0.212 (t 3.36, n 144) |
+| Partial IC with SUE | 0.189 (t 12.4) | not run: SUE on 20 calls |
+| Permutation p (one-sided) | 0.0002 | 0.006 |
+| Book net, 20-day hold | +47.6%, Sharpe 4.34, max DD −3.9% | +0.66%, Sharpe 2.14, max DD −0.4% |
+| Double cost | +44.2% | +0.59% |
+| All next-day entry | +42.3% | +0.87% |
+
+- **y24:** much stronger than any clean sample (H1-2025 IC 0.133, h26 book Sharpe 1.09). A Sharpe above 4 on 2024 is what memory leakage would look like. Per the amendment it is unscreened and not evidence.
+- **s26:** a clean IC of 0.21 is significant at p 0.006, above the expected detectable level. It agrees with H1-2025 and h26. The book is small because 147 calls fill few of 200 slots over six weeks. It is reported, not used for capital.
+- The TAQ secondary model (test 4) and measured-spread costs are not yet run.
+- Fix: `call_overlay.py` main guard moved after `evaluate_v2_book` (CLI raised NameError). s26 `primary` skipped (too few SUE clusters), as the ADR's `without_sue` rule anticipated.
